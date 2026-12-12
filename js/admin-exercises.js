@@ -18,7 +18,7 @@ import { el, formatDate } from './utils.js';
 import {
   refresh, paint, setTitle, collapsible, expand, formMessage, sectionHead, backLink, field,
   textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton, iconButton,
-  actions, inlineCreate, dangerZone, onSubmit, onAction, invalid, orderButtons,
+  actions, inlineCreate, dangerZone, onSubmit, onAction, invalid, orderButtons, confirmDelete,
 } from './admin-kit.js';
 
 export const QUESTION_TYPES = {
@@ -313,7 +313,7 @@ function questionCard(question, index, questions, message) {
   collapsible(`question:${question.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!window.confirm(`Delete question ${index + 1}? Answers students gave to it are deleted too.`)) return;
+    if (!(await confirmDelete(`Delete question ${index + 1}?`, 'Answers students gave to it are deleted too.'))) return;
     const { error } = await supabase.from('questions').delete().eq('id', question.id);
     if (error) throw error;
     await refresh();

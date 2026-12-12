@@ -59,9 +59,11 @@ export function setBusy(button, busy, busyLabel = 'Working…') {
     button.dataset.label = button.textContent;
     button.textContent = busyLabel;
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
   } else {
     if (button.dataset.label) button.textContent = button.dataset.label;
     button.disabled = false;
+    button.removeAttribute('aria-busy');
   }
 }
 

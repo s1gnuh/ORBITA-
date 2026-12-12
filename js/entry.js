@@ -1,7 +1,9 @@
 /* ORBITA — entry point (index.html)
  *
- * Sends a visitor to Home when signed in, otherwise to sign in. Kept out of
- * index.html so the Content-Security-Policy can forbid inline scripts.
+ * A signed-in visitor goes straight to Home; everyone else sees the landing
+ * page. The page stays invisible until that is decided, so a returning
+ * student never glimpses it. Kept out of index.html so the
+ * Content-Security-Policy can forbid inline scripts.
  */
 
 import { getSession } from './auth.js';
@@ -12,7 +14,8 @@ registerServiceWorker();
 
 try {
   const session = await getSession();
-  window.location.replace(session ? ROUTES.home : ROUTES.login);
+  if (session) window.location.replace(ROUTES.home);
+  else document.body.dataset.auth = 'ready';
 } catch {
-  window.location.replace(ROUTES.login);
+  document.body.dataset.auth = 'ready';
 }

@@ -3,33 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#faf8f5">
-  <meta name="description" content="ORBITA — a personal English learning space.">
-  <title>ORBITA</title>
+  <meta name="theme-color" content="#f8f8f5">
+  <title>ORBITA — Your knowledge. Your orbit.</title>
+  <meta name="description" content="ORBITA is a personal English learning space: structured courses from Pre-A1 to C2, lessons with audio and vocabulary, flashcards and exercises.">
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="/assets/icons/icon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/brand/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="ORBITA">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
+  <script src="js/head.js" blocking="render"></script>
+  <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/reset.css">
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/global.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/responsive.css">
 </head>
-<body data-page="entry" data-auth="ready">
-  <main class="auth">
-    <div class="auth__brand">
-      <p class="auth__wordmark">Orbita</p>
-      <p class="auth__slogan">Your knowledge. Your orbit.</p>
-    </div>
-    <p class="text-center text-muted" id="entry-status">Opening your space…</p>
-    <noscript>
-      <p class="alert alert--error">ORBITA needs JavaScript to run.</p>
-    </noscript>
-  </main>
+<body data-page="entry" data-auth="pending">
+  <div class="landing">
+    <header class="landing__bar">
+      <a class="landing__brand" href="/index.html">
+        <img src="/assets/brand/icon-192.png" alt="" width="32" height="32">
+        <span>Orbita</span>
+      </a>
+      <a class="btn btn--quiet btn--sm" href="pages/login.html">Sign in</a>
+    </header>
+
+    <main class="landing__main">
+      <section class="landing__hero">
+        <p class="landing__eyebrow">Your knowledge. Your orbit.</p>
+        <h1 class="landing__title">A personal English learning space.</h1>
+        <p class="landing__lead">
+          Structured courses from Pre-A1 to C2, lessons with audio and vocabulary,
+          and flashcards that remember what you need to review.
+        </p>
+        <div class="landing__actions">
+          <a class="btn btn--primary" href="pages/register.html">Get started</a>
+          <a class="btn btn--secondary" href="pages/login.html">Sign in</a>
+        </div>
+      </section>
+
+      <!-- A still picture of the app, built from its own components. -->
+      <div class="landing__preview" aria-hidden="true">
+        <div class="preview-phone">
+          <div class="continue-card continue-card--static">
+            <span class="continue-card__text">
+              <span class="continue-card__eyebrow">Continue learning</span>
+              <span class="continue-card__title">Talking about your day</span>
+              <span class="continue-card__sub">English A2 · Lesson 4 of 12</span>
+            </span>
+            <span class="continue-card__play">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg>
+            </span>
+          </div>
+          <div class="preview-card">
+            <span class="preview-card__term">commute</span>
+            <span class="preview-card__phonetic">/kəˈmjuːt/</span>
+            <span class="preview-card__meaning" lang="vi">đi lại hằng ngày</span>
+          </div>
+          <div class="rate-buttons rate-buttons--static">
+            <span class="rate rate--again"><span class="rate__interval">1m</span><span class="rate__label">Again</span></span>
+            <span class="rate rate--hard"><span class="rate__interval">6m</span><span class="rate__label">Hard</span></span>
+            <span class="rate rate--good"><span class="rate__interval">10m</span><span class="rate__label">Good</span></span>
+            <span class="rate rate--easy"><span class="rate__interval">4d</span><span class="rate__label">Easy</span></span>
+          </div>
+        </div>
+      </div>
+
+      <section class="landing__points" aria-label="What ORBITA offers">
+        <div class="landing__point">
+          <h2>Learn by level</h2>
+          <p>Courses follow the CEFR scale, so you always know where you are and what comes next.</p>
+        </div>
+        <div class="landing__point">
+          <h2>Lessons that stay with you</h2>
+          <p>Reading, audio, vocabulary and grammar in one calm place, with your progress saved as you go.</p>
+        </div>
+        <div class="landing__point">
+          <h2>Review at the right time</h2>
+          <p>Flashcards come back just before you would forget them. Exercises show exactly what to fix.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="landing__footer">
+      <span>© ORBITA</span>
+      <span>A personal English learning space.</span>
+    </footer>
+  </div>
+
+  <noscript>
+    <p class="alert alert--error">ORBITA needs JavaScript to run.</p>
+  </noscript>
 
   <script type="module" src="js/entry.js"></script>
 </body>

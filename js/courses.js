@@ -5,6 +5,7 @@ import { ROUTES, CEFR_LEVELS } from './config.js';
 import { requireAuth } from './auth.js';
 import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, setMessage, setBusy, formatDuration, param } from './utils.js';
+import { debounce } from './ui.js';
 import { loadProgress, summarise, progressBar, levelChip, courseCover } from './progress.js';
 
 /* Module and lesson titles in reading order, via the course_outline function
@@ -39,25 +40,32 @@ export async function initExplore() {
 
   const list = qs('#course-catalogue');
   const filters = qs('#level-filters');
+  const search = qs('#course-search');
+  const status = qs('#catalogue-status');
 
   try {
-    const [courses, enrolments] = await Promise.all([
+    const [courses, enrolments, counts] = await Promise.all([
       supabase
         .from('courses')
         .select('id, title, description, cover_path, estimated_minutes, levels(code, name, sort_order)')
         .eq('is_published', true),
       supabase.from('course_enrollments').select('course_id').eq('student_id', session.user.id),
+      /* sql/migrations/002: until it is run the call fails and the cards
+       * simply leave the lesson count off. */
+      supabase.rpc('course_lesson_counts'),
     ]);
     if (courses.error) throw courses.error;
     if (enrolments.error) throw enrolments.error;
 
     const enrolled = new Set(enrolments.data.map((row) => row.course_id));
+    const lessonCounts = new Map((counts.error ? [] : counts.data ?? []).map((row) => [row.course_id, row.lessons]));
     const all = courses.data.sort(
       (a, b) => (a.levels?.sort_order ?? 99) - (b.levels?.sort_order ?? 99) || a.title.localeCompare(b.title),
     );
 
     if (!all.length) {
       filters.hidden = true;
+      search.closest('.search').hidden = true;
       emptyState(list, {
         title: 'No courses published yet',
         text: 'Courses appear here as soon as an administrator publishes them.',
@@ -65,25 +73,42 @@ export async function initExplore() {
       return;
     }
 
-    const counts = new Map();
+    const perLevel = new Map();
     for (const course of all) {
       const code = course.levels?.code;
-      if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
+      if (code) perLevel.set(code, (perLevel.get(code) ?? 0) + 1);
     }
 
     let active = CEFR_LEVELS.includes(param('level')) ? param('level') : 'all';
+    let query = '';
+
+    /* Matches title, description and level, ignoring case and accents. */
+    const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const matches = (course) => {
+      if (!query) return true;
+      const haystack = fold(`${course.title} ${course.description ?? ''} ${course.levels?.code ?? ''} ${course.levels?.name ?? ''}`);
+      return query.split(/\s+/).every((word) => haystack.includes(word));
+    };
 
     const render = () => {
       clear(list);
-      const shown = active === 'all' ? all : all.filter((course) => course.levels?.code === active);
+      const shown = all.filter((course) => (active === 'all' || course.levels?.code === active) && matches(course));
+      status.textContent = `${shown.length} course${shown.length === 1 ? '' : 's'} shown`;
       if (!shown.length) {
-        emptyState(list, { title: `No ${active} courses yet`, text: 'Try another level.' });
+        emptyState(list, query
+          ? { title: 'No courses match your search', text: 'Try a different word, or clear the search to see every course.' }
+          : { title: `No ${active} courses yet`, text: 'Try another level.' });
         return;
       }
-      for (const course of shown) list.append(catalogueCard(course, enrolled.has(course.id)));
+      for (const course of shown) list.append(catalogueCard(course, enrolled.has(course.id), lessonCounts.get(course.id)));
     };
 
-    const chips = [['all', `All · ${all.length}`], ...CEFR_LEVELS.filter((c) => counts.has(c)).map((c) => [c, `${c} · ${counts.get(c)}`])];
+    search.addEventListener('input', debounce(() => {
+      query = fold(search.value.trim());
+      render();
+    }, 180));
+
+    const chips = [['all', `All · ${all.length}`], ...CEFR_LEVELS.filter((c) => perLevel.has(c)).map((c) => [c, `${c} · ${perLevel.get(c)}`])];
     clear(filters);
     for (const [value, label] of chips) {
       const chip = el('button', {
@@ -110,7 +135,11 @@ export async function initExplore() {
   }
 }
 
-function catalogueCard(course, isEnrolled) {
+function catalogueCard(course, isEnrolled, lessonCount) {
+  const meta = [
+    Number.isInteger(lessonCount) ? `${lessonCount} lesson${lessonCount === 1 ? '' : 's'}` : null,
+    formatDuration(course.estimated_minutes),
+  ].filter(Boolean).join(' · ');
   return el('a', {
     className: 'card card--interactive course-card',
     attrs: { href: `${ROUTES.course}?id=${course.id}` },
@@ -128,9 +157,7 @@ function catalogueCard(course, isEnrolled) {
         children: [
           el('h3', { className: 'card__title', text: course.title }),
           course.description ? el('p', { className: 'course-card__desc', text: course.description }) : null,
-          course.estimated_minutes
-            ? el('p', { className: 'card__meta', text: formatDuration(course.estimated_minutes) })
-            : null,
+          meta ? el('p', { className: 'card__meta', text: meta }) : null,
         ],
       }),
     ],
@@ -191,6 +218,8 @@ export async function initCourse() {
 
 function renderCourse(host, course, modules, enrolled, progress, studentId) {
   const lessons = flattenLessons(modules);
+  /* The lesson the student should open next; its module starts expanded. */
+  const upNext = enrolled ? summarise(lessons, progress).next?.id ?? null : null;
   const objectives = (course.objectives ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
   const meta = [
     formatDuration(course.estimated_minutes),
@@ -243,7 +272,7 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
       children: [
         el('h2', { className: 'section__title section__title--spaced', text: 'Course outline' }),
         modules.length
-          ? el('div', { className: 'stack', children: modules.map((m, i) => outlineModule(m, i, enrolled, progress)) })
+          ? el('div', { className: 'outline-group', children: modules.map((m, i) => outlineModule(m, i, enrolled, progress, upNext, modules.length)) })
           : el('p', { className: 'text-muted', text: 'The outline for this course is still being written.' }),
       ],
     }),
@@ -305,43 +334,71 @@ function progressPanel(course, lessons, progress) {
   });
 }
 
-function outlineModule(module, index, enrolled, progress) {
+/* A module is an expandable section. Lessons show their number, a tick
+ * once complete, and "Up next" for the one to open now. Before enrolment
+ * the titles are visible but not links: enrolling is what opens them. */
+function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
+  const done = module.lessons.filter((lesson) => progress.get(lesson.id)?.status === 'completed').length;
+  const holdsNext = module.lessons.some((lesson) => lesson.id === upNext);
+  const open = moduleCount <= 2 || holdsNext || (!upNext && index === 0);
+
   const items = module.lessons.map((lesson, lessonIndex) => {
     const status = progress.get(lesson.id)?.status;
-    const dot = el('span', {
-      className: `step${status === 'completed' ? ' step--done' : status ? ' step--open' : ''}`,
+    const isNext = lesson.id === upNext;
+    const step = el('span', {
+      className: `step${status === 'completed' ? ' step--done' : isNext ? ' step--current' : status ? ' step--open' : ''}`,
       attrs: { 'aria-hidden': 'true' },
       children: [status === 'completed' ? icon('check') : document.createTextNode(String(lessonIndex + 1))],
     });
-    const label = status === 'completed' ? 'Completed' : status ? 'In progress' : null;
+    const label = status === 'completed' ? 'Completed' : isNext ? 'Up next' : status ? 'In progress' : null;
     const body = el('span', {
       className: 'row__body',
       children: [
         el('span', { className: 'row__title', text: lesson.title }),
-        el('span', { className: 'row__sub', text: label ? `Lesson ${lessonIndex + 1} · ${label}` : `Lesson ${lessonIndex + 1}` }),
+        el('span', {
+          className: `row__sub${isNext ? ' row__sub--accent' : ''}`,
+          text: label ? `Lesson ${lessonIndex + 1} · ${label}` : `Lesson ${lessonIndex + 1}`,
+        }),
       ],
     });
     return el('li', {
       children: [
         enrolled
           ? el('a', {
-              className: 'outline__lesson outline__lesson--link',
-              attrs: { href: `${ROUTES.lesson}?id=${lesson.id}` },
-              children: [dot, body],
+              className: `outline__lesson outline__lesson--link${isNext ? ' is-next' : ''}`,
+              attrs: { href: `${ROUTES.lesson}?id=${lesson.id}`, ...(isNext ? { 'aria-current': 'step' } : {}) },
+              children: [step, body, el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } })],
             })
-          : el('div', { className: 'outline__lesson', children: [dot, body] }),
+          : el('div', { className: 'outline__lesson', children: [step, body] }),
       ],
     });
   });
 
-  return el('article', {
+  const count = module.lessons.length;
+  return el('details', {
     className: 'outline',
+    attrs: { open },
     children: [
-      el('p', { className: 'module__eyebrow', text: `Module ${index + 1}` }),
-      el('h3', { className: 'outline__title', text: module.title }),
+      el('summary', {
+        className: 'outline__summary',
+        children: [
+          el('span', {
+            className: 'outline__heading',
+            children: [
+              el('span', { className: 'module__eyebrow', text: `Module ${index + 1}` }),
+              el('span', { className: 'outline__title', text: module.title }),
+              el('span', {
+                className: 'outline__meta',
+                text: enrolled && count ? `${done} of ${count} lessons complete` : `${count} lesson${count === 1 ? '' : 's'}`,
+              }),
+            ],
+          }),
+          el('span', { className: 'outline__toggle', attrs: { 'aria-hidden': 'true' }, children: [icon('chevron')] }),
+        ],
+      }),
       items.length
-        ? el('ol', { className: 'list', attrs: { role: 'list' }, children: items })
-        : el('p', { className: 'text-subtle text-sm', text: 'Lessons coming soon.' }),
+        ? el('ol', { className: 'list outline__lessons', attrs: { role: 'list' }, children: items })
+        : el('p', { className: 'text-subtle text-sm outline__empty', text: 'Lessons coming soon.' }),
     ],
   });
 }

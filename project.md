@@ -70,6 +70,12 @@ elements that carry no meaning.
 Also avoid the generic "AI-generated UI" look: purple/neon gradients,
 glassmorphism, ultra-thin display weights, dark cyberpunk surfaces.
 
+**Current identity (2026-12-12, user's choice):** warm neutral canvas
+`#f8f8f5`, near-black ink `#20231f`, one sage accent `#526b5d`, Manrope
+headings over Inter body (self-hosted), light and dark themes. Every colour,
+font, radius and shadow is a token in `css/variables.css`; nothing else
+hard-codes one. One accent per screen.
+
 ### Design references
 
 `design-reference/` holds three DESIGN.md style guides from VoltAgent's
@@ -174,7 +180,8 @@ SQL lives in `sql/`, kept in sync with the real Supabase project, and is run in
 this order: `schema.sql`, `policies.sql`, `seed.sql`, `functions.sql`. Every
 file is safe to re-run. `sql/migrations/` holds changes for a database created
 before them (a fresh install already gets them from `schema.sql`). `functions.sql` holds the student-facing RPCs:
-`course_outline` and the assessment API (`exercise_overview`,
+`course_outline`, `course_lesson_counts` (catalogue lesson counts; also
+migration 002) and the assessment API (`exercise_overview`,
 `start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`).
 
 ## 9. UI/UX
@@ -280,6 +287,10 @@ _Last updated: 2026-12-12_
 - **Before testing:** `sql/functions.sql` and
   `sql/migrations/001_flashcard_scheduling.sql` have both been run (user,
   2026-12-12).
+- **Premium UI pass (2026-12-12, user's master brief):** sage palette,
+  Manrope + Inter, dark mode, landing page, password reset, confirmation
+  sheet, search, expandable outline, vocabulary highlighting; see §13.
+  Verified by the width × theme audit and screenshots. Service worker v4.
 - **UI polish pass (2026-12-12, user request):** cross-document page
   transitions, grouped lists, level-coloured cover art, numbered course
   outline, header bookmark, tinted flashcard rating buttons, exercise score
@@ -315,6 +326,12 @@ _Last updated: 2026-12-12_
      the offline banner and `offline.html` for an uncached page; deploying a
      change shows "A new version of ORBITA is ready".
   9. DevTools console is free of CSP violations on every page.
+  11. New in the premium pass: landing page when signed out; Forgot
+      password → email → reset page → sign in; show-password eye; Profile →
+      Appearance (System / Light / Dark) switches instantly and survives a
+      reload with no white flash; Explore search; course modules expand and
+      collapse; exercise Submit opens a bottom sheet; admin delete asks in a
+      sheet with Cancel focused.
   10. Transitions: in Chrome/Edge 126+ or Safari 18.2+, tapping between the
       four tabs cross-fades, opening a course or lesson slides forward, Back
       slides back; header and nav stay put. Other browsers get a short
@@ -325,7 +342,11 @@ _Last updated: 2026-12-12_
 - **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
   `js/config.js`. schema, policies, seed, `functions.sql` and migration 001
-  applied; first admin promoted.
+  applied; first admin promoted. **Pending (user):** run
+  `sql/migrations/002_catalogue_lesson_counts.sql` (until then Explore just
+  omits lesson counts), and add
+  `https://orbita-five-ecru.vercel.app/pages/reset-password.html` to Auth →
+  Redirect URLs so the password-reset email works.
 - **Vercel:** `https://orbita-five-ecru.vercel.app`, auto-deploys from
   `main`. `.vercelignore` keeps `sql/`, `tools/`, `design-reference/` and
   the project docs out. Supabase Auth Site URL / Redirect URLs must point at
@@ -357,7 +378,8 @@ _Last updated: 2026-12-12_
 - **2026-12-12** — Multi-page app, not a single-page app: each screen is its own
   HTML file under `pages/`, and `js/app.js` dispatches on `body[data-page]`.
   _Why:_ matches the structure the spec prescribes and needs no router.
-- **2026-12-12** — Brand: warm paper canvas (`#faf8f5`), one accent — orbit blue
+- **2026-12-12** — _(Superseded the same day by the sage / Manrope + Inter
+  identity below.)_ Brand: warm paper canvas (`#faf8f5`), one accent — orbit blue
   `#2e5b8a` — and Georgia-family serif headings over a system sans body.
   _Why:_ the warm, human register asked for, and it avoids the fonts and colours
   that read as AI-generated (Inter/Geist, violet gradients, glassmorphism).
@@ -464,7 +486,7 @@ _Last updated: 2026-12-12_
 
 - **2026-12-12** — Page transitions use the browser's cross-document View
   Transitions (`@view-transition { navigation: auto }`) instead of turning
-  the MPA into a SPA. `js/transitions.js` is a tiny classic script loaded
+  the MPA into a SPA. `js/head.js` (was `transitions.js`) is a tiny classic script loaded
   with `blocking="render"` in every page's head; on `pagereveal` it tags
   the transition as tab, forward or back so the CSS picks the animation.
   Header and nav carry `view-transition-name` so they do not move.
@@ -478,6 +500,46 @@ _Last updated: 2026-12-12_
   orbit mark) for courses without a cover image, lesson bookmark moved to
   a header icon. Every new colour, shadow and radius is a token in
   `variables.css`; still no gradients, glass or neon.
+
+- **2026-12-12** — Premium UI pass from the user's master UI/UX brief. The
+  user chose, when asked: **sage accent** (`#526b5d`, canvas `#f8f8f5`, ink
+  `#20231f`), **Manrope headings + Inter body**, and to **keep Anki
+  flashcards** (the brief's Learned / Unlearned toggle was declined).
+  Fonts are self-hosted variable woff2 in `assets/fonts` (Latin, Latin
+  Extended for IPA, Vietnamese; split by unicode-range), so the CSP stays
+  `font-src 'self'`. Icons were redrawn in sage and moved to
+  `assets/brand/`, because `/assets/` is cached immutable for a year and the
+  old blue files would otherwise linger. Secondary text and danger were
+  darkened slightly from the brief so every text pair passes WCAG AA; form
+  controls use `--border-input` for 3:1 against the surface.
+
+- **2026-12-12** — Dark mode added (was out of MVP scope; the brief asks for
+  it). Light / dark / system is a device preference in localStorage, applied
+  to `html[data-theme]` by `js/head.js` before first paint; one override
+  block in `variables.css`. The new-cards-per-day limit (10/20/30/50,
+  default 20) is a device preference too (`js/preferences.js`).
+  _Why device, not account:_ display and pacing settings, no schema change.
+
+- **2026-12-12** — Added from the brief: landing page at `index.html`
+  (signed-in visitors still go straight to Home), password reset by email
+  (`forgot-password.html` / `reset-password.html`; the reply never reveals
+  whether an address is registered), show-password toggle, inline field
+  errors with `aria-invalid`, a shared confirmation sheet (`js/ui.js`,
+  native `<dialog>`: bottom sheet on a phone, centred on desktop) replacing
+  every `window.confirm`, toasts, catalogue search (debounced, accent-
+  insensitive) and lesson counts (`course_lesson_counts`, migration 002,
+  degrades to no count), expandable course modules with an *Up next*
+  lesson, lesson vocabulary highlighted in the reading text and linked to its
+  card, tap-to-turn flashcards, a quiz progress bar with answered ticks, and
+  admin list filters. Not added: course categories (no such data), locked
+  lessons (no prerequisite rules exist), a custom audio player (native
+  controls are accessible and themed via `color-scheme`).
+
+- **2026-12-12** — QA for this pass: an automated Playwright audit loads every
+  screen at 320, 375, 390, 430, 768, 1024 and 1440 px in light and dark
+  theme and fails on horizontal overflow, elements past the viewport edge or
+  script errors; it also lists touch targets under 44 px at 390 px. Final run:
+  no problems. Compact controls get an invisible 44 px hit area.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

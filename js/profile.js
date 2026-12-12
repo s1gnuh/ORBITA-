@@ -1,9 +1,13 @@
-/* ORBITA — profile page */
+/* ORBITA — profile page: details, device preferences, sign out */
 
 import { supabase, describeError } from './supabase.js';
 import { requireAuth, getProfile, isAdmin, signOut } from './auth.js';
 import { renderNav } from './navigation.js';
-import { qs, setMessage, setBusy, initials } from './utils.js';
+import { qs, qsa, el, setMessage, setBusy, initials } from './utils.js';
+import { toast, validateField, clearErrorsOnInput, confirmDialog } from './ui.js';
+import {
+  getThemePreference, setThemePreference, getDailyNewCards, setDailyNewCards, NEW_CARD_OPTIONS,
+} from './preferences.js';
 
 export async function initProfile() {
   const { profile } = await requireAuth();
@@ -17,12 +21,16 @@ export async function initProfile() {
   const form = qs('#profile-form');
   const message = qs('#profile-message');
   form.elements.fullName.value = profile.full_name ?? '';
+  form.elements.email.value = profile.email ?? '';
+  clearErrorsOnInput(form);
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setMessage(message, '');
-    const fullName = form.elements.fullName.value.trim();
-    if (fullName.length < 2) {
-      setMessage(message, 'Enter your name.');
+    const input = form.elements.fullName;
+    const fullName = input.value.trim();
+    if (!validateField(input, fullName.length < 2 ? 'Enter your name.' : null)) {
+      input.focus();
       return;
     }
 
@@ -38,8 +46,34 @@ export async function initProfile() {
     await getProfile({ force: true });
     qs('#profile-name').textContent = fullName;
     qs('#profile-initials').textContent = initials(fullName, profile.email);
-    setMessage(message, 'Saved.', 'success');
+    toast('Changes saved', { tone: 'success' });
   });
 
-  qs('#sign-out').addEventListener('click', () => signOut());
+  /* Theme applies the moment it is chosen; there is nothing to save. */
+  const current = getThemePreference();
+  for (const radio of qsa('input[name="theme"]')) {
+    radio.checked = radio.value === current;
+    radio.addEventListener('change', () => {
+      if (radio.checked) setThemePreference(radio.value);
+    });
+  }
+
+  const newCards = qs('#new-cards');
+  const chosen = getDailyNewCards();
+  for (const count of NEW_CARD_OPTIONS) {
+    newCards.append(el('option', { text: `${count} cards`, attrs: { value: count, selected: count === chosen } }));
+  }
+  newCards.addEventListener('change', () => {
+    setDailyNewCards(Number(newCards.value));
+    toast(`Up to ${newCards.value} new cards a day`, { tone: 'success' });
+  });
+
+  qs('#sign-out').addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'Sign out of ORBITA?',
+      body: 'Your progress is saved to your account. Sign in again any time.',
+      confirmLabel: 'Sign out',
+    });
+    if (ok) signOut();
+  });
 }

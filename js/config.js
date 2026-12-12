@@ -46,6 +46,8 @@ export const ROUTES = {
   profile: '/pages/profile.html',
   login: '/pages/login.html',
   register: '/pages/register.html',
+  forgotPassword: '/pages/forgot-password.html',
+  resetPassword: '/pages/reset-password.html',
   admin: '/pages/admin.html',
   course: '/pages/course.html',
   lesson: '/pages/lesson.html',

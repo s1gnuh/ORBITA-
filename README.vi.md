@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icons/icon-192.png" width="88" height="88" alt="Logo ORBITA">
+<img src="assets/brand/icon-192.png" width="88" height="88" alt="Logo ORBITA">
 
 # ORBITA
 
@@ -36,13 +36,14 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 
 | Mục | Chức năng |
 |---|---|
-| **Danh mục khoá học** | Các khoá học đã xuất bản, nhóm theo cấp độ CEFR, có bộ lọc theo cấp độ, ảnh bìa và nhãn *Enrolled* (đã ghi danh). |
+| **Danh mục khoá học** | Các khoá học đã xuất bản, nhóm theo cấp độ CEFR, có ô tìm kiếm, bộ lọc theo cấp độ, số bài học, ảnh bìa và nhãn *Enrolled* (đã ghi danh). |
 | **Trang khoá học** | Mô tả, mục tiêu học tập, thời lượng dự kiến và toàn bộ dàn bài (chương, bài học), xem được trước khi ghi danh. Sau khi ghi danh có tiến độ và nút *Continue*. |
-| **Trình đọc bài học** | Nội dung bài, hình ảnh, trình phát audio kèm transcript mở rộng được, và PDF mở qua liên kết ký tạm thời. Ngoài ra có từ vựng kèm phát âm, chủ đề ngữ pháp, bài tập liên quan, *Đánh dấu hoàn thành*, bookmark và chuyển bài trước/sau. |
-| **Flashcards** | Lặp lại ngắt quãng theo kiểu Anki. Bộ thẻ có thể là một bài học, một khoá học hoặc toàn bộ từ vựng. Mỗi bộ hiển thị số thẻ *New · Learning · To review* (mới · đang học · cần ôn); lật thẻ xong thì tự đánh giá *Again / Hard / Good / Easy*, mỗi mức ghi sẵn lần ôn tiếp theo. Có phím tắt. |
-| **Bài tập & kiểm tra** | Năm dạng câu hỏi: trắc nghiệm, đúng/sai, điền vào chỗ trống, nối, trả lời ngắn. Bài có giờ tự nộp khi hết giờ, câu trả lời không mất khi tải lại trang. Kết quả kèm phần xem lại đáp án và giải thích. |
+| **Trình đọc bài học** | Nội dung bài (từ vựng của bài được tô sáng ngay trong văn bản), hình ảnh, trình phát audio kèm transcript mở rộng được, và PDF mở qua liên kết ký tạm thời. Ngoài ra có từ vựng kèm phát âm, chủ đề ngữ pháp, bài tập liên quan, *Đánh dấu hoàn thành*, bookmark và chuyển bài trước/sau. |
+| **Flashcards** | Lặp lại ngắt quãng theo kiểu Anki. Bộ thẻ có thể là một bài học, một khoá học hoặc toàn bộ từ vựng. Mỗi bộ hiển thị số thẻ *New · Learning · To review* (mới · đang học · cần ôn); lật thẻ xong thì tự đánh giá *Again / Hard / Good / Easy*, mỗi mức ghi sẵn lần ôn tiếp theo. Chạm vào thẻ để lật; có phím tắt. |
+| **Bài tập & kiểm tra** | Năm dạng câu hỏi: trắc nghiệm, đúng/sai, điền vào chỗ trống, nối, trả lời ngắn. Thanh tiến độ đếm số câu đã làm, nộp bài luôn có hộp thoại xác nhận, bài có giờ tự nộp khi hết giờ, câu trả lời không mất khi tải lại trang. Kết quả kèm phần xem lại đáp án và giải thích. |
 | **Trang chủ** | Học tiếp, tiến độ khoá học, bài vừa mở, bài đã hoàn thành và kết quả gần nhất. Mọi con số đều lấy từ dữ liệu thật. |
 | **My Learning** | Khoá học đã ghi danh, số flashcard đến hạn hôm nay, bài học đã bookmark. |
+| **Tài khoản** | Đăng nhập, đăng ký và đặt lại mật khẩu qua email, báo lỗi ngay tại ô nhập, nút hiện/ẩn mật khẩu. Trang Profile có tên, giao diện sáng / tối / theo hệ thống và số flashcard mới mỗi ngày. |
 
 ### Dành cho quản trị viên
 
@@ -91,20 +92,23 @@ flowchart LR
 ### Cấu trúc thư mục
 
 ```
-index.html              điểm vào: chuyển tới Trang chủ hoặc Đăng nhập
+index.html              trang giới thiệu; người đã đăng nhập vào thẳng Trang chủ
 offline.html            trang hiển thị khi mất mạng
 manifest.json           Web App Manifest
 service-worker.js       cache khung ứng dụng và luồng cập nhật
 vercel.json             header bảo mật, CSP, quy tắc cache
 assets/
-  icons/                icon ứng dụng (sinh bởi tools/make-icons.mjs)
+  brand/                icon ứng dụng (sinh bởi tools/make-icons.mjs)
+  fonts/                Inter và Manrope, tự host (SIL OFL)
   vendor/               supabase-js đóng gói thành một ES module
 css/
   reset · variables (design token) · global · components · responsive
 js/
   app.js  entry.js  pwa.js           khởi động, định tuyến, service worker
   config.js  supabase.js  auth.js     cấu hình, client, kiểm soát đăng nhập
-  navigation.js  utils.js             thành phần giao diện và tiện ích dùng chung
+  head.js                            theme và hiệu ứng chuyển trang, chạy trước lần vẽ đầu
+  navigation.js  utils.js  ui.js      giao diện dùng chung: điều hướng, tiện ích, hộp thoại, toast
+  preferences.js                      cài đặt trên thiết bị (theme, số thẻ mới mỗi ngày)
   progress.js  courses.js  lessons.js các trang học viên
   vocabulary.js  srs.js                flashcard và bộ lập lịch
   exercises.js  profile.js
@@ -170,7 +174,9 @@ trong header `Content-Security-Policy` ở `vercel.json`.
 
 Trong **Authentication → URL Configuration**, đặt **Site URL** và
 **Redirect URLs** thành tên miền deploy của bạn (thêm `http://localhost:<port>`
-khi làm việc ở máy), để liên kết xác nhận đăng ký mở đúng vào ứng dụng.
+khi làm việc ở máy), để liên kết xác nhận đăng ký mở đúng vào ứng dụng. Thêm cả
+`https://<tên-miền>/pages/reset-password.html` vào **Redirect URLs**: email đặt
+lại mật khẩu dẫn về trang đó.
 
 ### 5. Chạy ở máy
 

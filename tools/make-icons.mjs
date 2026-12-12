@@ -1,6 +1,6 @@
 /* ORBITA — icon generator
  *
- * Draws the app mark (a cream orbit ring with one planet on orbit blue) and
+ * Draws the app mark (a cream orbit ring with one planet on sage) and
  * writes every PNG the manifest and pages reference, plus the SVG favicon.
  * No dependencies: shapes are signed-distance functions, supersampled for
  * anti-aliasing, and encoded with node:zlib.
@@ -13,9 +13,9 @@ import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'icons');
-const BLUE = [0x2e, 0x5b, 0x8a];
-const CREAM = [0xfa, 0xf8, 0xf5];
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'brand');
+const SAGE = [0x52, 0x6b, 0x5d]; // --accent (sage)
+const CREAM = [0xf8, 0xf8, 0xf5]; // --canvas
 
 /* Geometry in unit space (0..1), before the maskable safe-zone scale. */
 const RING_R = 0.27;
@@ -36,9 +36,9 @@ function colourAt(x, y, scale, corner) {
   const distPlanet = Math.hypot(cx - PLANET[0], cy - PLANET[1]);
 
   if (distPlanet <= PLANET_R) return CREAM;
-  if (distPlanet <= PLANET_R + PLANET_GAP) return BLUE;
+  if (distPlanet <= PLANET_R + PLANET_GAP) return SAGE;
   if (Math.abs(distCentre - RING_R) <= RING_W / 2) return CREAM;
-  return BLUE;
+  return SAGE;
 }
 
 function outsideRounded(x, y, r) {
@@ -120,9 +120,9 @@ function svg() {
   const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   const n = (v) => +(v * 64).toFixed(2);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="${n(0.22)}" fill="${hex(BLUE)}"/>
+  <rect width="64" height="64" rx="${n(0.22)}" fill="${hex(SAGE)}"/>
   <circle cx="32" cy="32" r="${n(RING_R)}" fill="none" stroke="${hex(CREAM)}" stroke-width="${n(RING_W)}"/>
-  <circle cx="${n(PLANET[0])}" cy="${n(PLANET[1])}" r="${n(PLANET_R + PLANET_GAP)}" fill="${hex(BLUE)}"/>
+  <circle cx="${n(PLANET[0])}" cy="${n(PLANET[1])}" r="${n(PLANET_R + PLANET_GAP)}" fill="${hex(SAGE)}"/>
   <circle cx="${n(PLANET[0])}" cy="${n(PLANET[1])}" r="${n(PLANET_R)}" fill="${hex(CREAM)}"/>
 </svg>
 `;
@@ -141,5 +141,5 @@ const files = {
 };
 for (const [name, data] of Object.entries(files)) {
   writeFileSync(join(OUT, name), data);
-  console.log(`wrote assets/icons/${name}`);
+  console.log(`wrote assets/brand/${name}`);
 }

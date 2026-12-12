@@ -13,8 +13,9 @@ import { requireAuth } from './auth.js';
 import { qs, el, clear, emptyState, setMessage, param, formatDate } from './utils.js';
 import { loadOutline, flattenLessons } from './courses.js';
 import { pronunciationButton } from './lessons.js';
+import { getDailyNewCards } from './preferences.js';
 import {
-  SRS, RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
+  RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
 } from './srs.js';
 
 const WORD_FIELDS = 'id, lesson_id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at';
@@ -64,7 +65,7 @@ export async function initVocabulary() {
       const card = row && row.state !== 'new' ? { ...newCard(), ...row, ease: Number(row.ease) } : newCard();
       return { ...card, id: word.id, word };
     });
-    newLeft = Math.max(0, SRS.newPerDay - (introduced.count ?? 0));
+    newLeft = Math.max(0, getDailyNewCards() - (introduced.count ?? 0));
 
     showOverview();
   } catch (error) {
@@ -152,7 +153,7 @@ function showOverview() {
     ? el('p', {
         className: 'alert alert--success',
         text: limitReached
-          ? `You have finished this deck for today. The daily limit of ${SRS.newPerDay} new cards is reached; more unlock tomorrow.`
+          ? `You have finished this deck for today. The daily limit of ${getDailyNewCards()} new cards is reached; more unlock tomorrow.`
           : `You have finished this deck for now.${upcoming ? ` Next card is due ${upcoming.toDateString() === now.toDateString() ? 'later today' : formatDate(upcoming)}.` : ''}`,
       })
     : null;
@@ -186,7 +187,7 @@ function showOverview() {
     el('div', { className: 'stack section-gap', children: [finished, study] }),
     el('p', {
       className: 'text-muted text-sm section-gap',
-      text: `${deck.length} card${deck.length === 1 ? '' : 's'} in this deck · ${graduated} graduated · up to ${SRS.newPerDay} new cards a day.`,
+      text: `${deck.length} card${deck.length === 1 ? '' : 's'} in this deck · ${graduated} graduated · up to ${getDailyNewCards()} new cards a day.`,
     }),
     el('details', {
       className: 'card deck-browse',
@@ -267,12 +268,17 @@ function startSession() {
       }),
     });
 
+    const tapHint = el('span', { className: 'flashcard__hint', text: 'Tap the card to reveal' });
+
     const doReveal = () => {
       if (revealed) return;
       revealed = true;
       back.hidden = false;
       reveal.hidden = true;
+      tapHint.hidden = true;
       answers.hidden = false;
+      cardNode.classList.remove('flashcard--tappable');
+      answers.querySelector('.rate--good')?.focus({ preventScroll: true });
     };
     reveal.addEventListener('click', doReveal);
 
@@ -327,12 +333,11 @@ function startSession() {
       }
     });
 
-    clear(host);
-    host.append(
-      bar,
-      el('article', {
-        className: 'flashcard',
-        children: [
+    /* The whole card is a tap target until it is turned over; the Show
+     * answer button stays for keyboard and switch users. */
+    const cardNode = el('article', {
+      className: 'flashcard flashcard--tappable',
+      children: [
           el('div', {
             className: 'flashcard__top',
             children: [el('span', { className: 'text-subtle text-sm', text: STATE_LABELS[card.state] }), pronunciationButton(word)],
@@ -342,11 +347,21 @@ function startSession() {
             children: [
               el('span', { className: 'flashcard__term', text: word.term }),
               word.phonetic ? el('span', { className: 'flashcard__phonetic', text: word.phonetic }) : null,
+              tapHint,
             ],
           }),
           back,
         ],
-      }),
+    });
+    cardNode.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button')) return;
+      doReveal();
+    });
+
+    clear(host);
+    host.append(
+      bar,
+      cardNode,
       message,
       el('div', { className: 'study-actions', children: [reveal, answers] }),
       el('p', { className: 'text-subtle text-sm text-center study-hint', text: 'Keyboard: Space to show the answer, 1–4 to rate.' }),

@@ -6,7 +6,7 @@
  */
 
 import { describeError } from './supabase.js';
-import { redirectIfSignedIn, initLoginForm, initRegisterForm } from './auth.js';
+import { redirectIfSignedIn, initLoginForm, initRegisterForm, initForgotForm, initResetForm } from './auth.js';
 import { initBackButton } from './navigation.js';
 import { initDashboard, initMyLearning } from './progress.js';
 import { initExplore, initCourse } from './courses.js';
@@ -51,6 +51,8 @@ function initScrollState() {
 const PAGES = {
   login: async () => { await redirectIfSignedIn(); initLoginForm(); },
   register: async () => { await redirectIfSignedIn(); initRegisterForm(); },
+  'forgot-password': async () => { await redirectIfSignedIn(); initForgotForm(); },
+  'reset-password': initResetForm,
   home: initDashboard,
   explore: initExplore,
   'my-learning': initMyLearning,

@@ -103,6 +103,7 @@ export async function initLesson() {
 
     if (attachments.length) sections.push(await mediaSection(ordered(attachments)));
     if (vocabulary.length) sections.push(vocabularySection(ordered(vocabulary), id));
+    if (vocabulary.length && sections[0]?.querySelector('.prose')) highlightVocabulary(sections[0].querySelector('.prose'), vocabulary);
     if (grammar.length) sections.push(grammarSection(ordered(grammar)));
     if (exercises.length) sections.push(exercisesSection(ordered(exercises), best));
 
@@ -268,6 +269,7 @@ function vocabularySection(entries, lessonId) {
         children: entries.map((entry) =>
           el('li', {
             className: 'word',
+            attrs: { id: `word-${entry.id}`, tabindex: '-1' },
             children: [
               el('div', {
                 className: 'word__head',
@@ -292,6 +294,49 @@ function vocabularySection(entries, lessonId) {
       }),
     ],
   });
+}
+
+/* Marks the lesson's own vocabulary where it appears in the reading text.
+ * Each mark links to the word's card below, so a student meeting "commute"
+ * mid-paragraph can check it in one tap. Whole words only, case-insensitive,
+ * longest terms first so "look after" wins over "look". Works on text nodes,
+ * so authored text is never parsed as markup. */
+function highlightVocabulary(prose, entries) {
+  const terms = entries
+    .filter((entry) => entry.term?.trim())
+    .map((entry) => ({ id: entry.id, term: entry.term.trim() }))
+    .sort((a, b) => b.term.length - a.term.length);
+  if (!terms.length) return;
+
+  const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${terms.map((t) => escape(t.term)).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const byTerm = new Map(terms.map((t) => [t.term.toLowerCase(), t.id]));
+  const marked = new Set();
+
+  for (const paragraph of prose.querySelectorAll('p')) {
+    const text = paragraph.textContent;
+    pattern.lastIndex = 0;
+    if (!pattern.test(text)) continue;
+    pattern.lastIndex = 0;
+    const parts = [];
+    let last = 0;
+    for (const match of text.matchAll(pattern)) {
+      const id = byTerm.get(match[0].toLowerCase());
+      if (!id) continue;
+      parts.push(text.slice(last, match.index));
+      /* Only the first appearance of each word is linked; later ones are
+       * just tinted, so a paragraph does not turn into a wall of links. */
+      parts.push(
+        marked.has(id)
+          ? el('mark', { className: 'vocab-mark', text: match[0] })
+          : el('a', { className: 'vocab-mark vocab-mark--link', text: match[0], attrs: { href: `#word-${id}` } }),
+      );
+      marked.add(id);
+      last = match.index + match[0].length;
+    }
+    parts.push(text.slice(last));
+    paragraph.replaceChildren(...parts);
+  }
 }
 
 /* --- Grammar ------------------------------------------------------------ */

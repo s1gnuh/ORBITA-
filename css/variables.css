@@ -3,105 +3,181 @@
  * The whole visual identity lives here. Nothing else in the CSS should hard-code
  * a colour, a radius or a font.
  *
- * Intent: warm paper rather than clinical white, a serif voice for headings, and
- * exactly one accent colour that means "this is the action". Deliberately no
- * gradients, no glass, no neon, no ultra-thin display weights.
+ * Intent: a calm, editorial study space. Warm neutral paper, near-black ink,
+ * and one restrained sage accent that means "this is the action". Manrope
+ * gives headings their voice; Inter carries the UI and the English being
+ * learned. Deliberately no gradients, no glass, no neon.
+ *
+ * Two themes. js/head.js resolves the student's choice (light, dark or the
+ * system setting) to html[data-theme] before the first paint, so the dark
+ * block below is the only override.
  */
 
+/* --- Fonts ----------------------------------------------------------------
+ * Self-hosted variable fonts (assets/fonts, SIL OFL), split by script so a
+ * page downloads only what it uses: Latin always, Vietnamese for meanings,
+ * Latin Extended for IPA in phonetics.
+ */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("../assets/fonts/inter-vietnamese-wght-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/fonts/manrope-vietnamese-wght-normal.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+
 :root {
-  /* --- Surfaces ----------------------------------------------------------
-   * Warm off-white, not #fff. Long reading sessions sit on paper.
-   */
-  --canvas: #faf8f5;
-  --canvas-sunken: #f2eee8;
+  color-scheme: light;
+
+  /* --- Surfaces ---------------------------------------------------------- */
+  --canvas: #f8f8f5;
+  --canvas-sunken: #efefea;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --overlay: rgba(28, 26, 23, 0.44);
+  --overlay: rgba(21, 23, 20, 0.42);
 
   /* --- Lines ------------------------------------------------------------- */
-  --border: #e6e0d7;
-  --border-strong: #d2cabd;
-  --divider: #efeae2;
+  --border: #e8e9e4;
+  --border-strong: #d3d5ce;
+  --divider: #eeefea;
+  --border-input: #8e938b; /* form controls: 3:1 against the surface */
 
-  /* --- Text -------------------------------------------------------------- */
-  --ink: #1c1a17;
-  --ink-muted: #6a6358;
-  --ink-subtle: #948c7f;
-  --ink-inverse: #faf8f5;
+  /* --- Text --------------------------------------------------------------
+   * Secondary text is a step darker than the brief's #777c76 so it clears
+   * WCAG AA (4.5:1) on canvas and surface alike.
+   */
+  --ink: #20231f;
+  --ink-muted: #5f645e;
+  --ink-subtle: #6c716a;
+  --ink-inverse: #f8f8f5;
 
   /* --- Accent ------------------------------------------------------------
-   * Orbit blue. One action colour, used sparingly: primary buttons, active nav,
-   * links, progress fill. If two things on a screen are both this colour, one of
-   * them is wrong.
+   * Sage. One action colour, used sparingly: primary buttons, the active
+   * nav item, links, progress. If two things on a screen are both this
+   * colour, one of them is wrong.
    */
-  --accent: #2e5b8a;
-  --accent-hover: #244a70;
-  --accent-active: #1d3c5b;
-  --accent-soft: #e9f0f7;
-  --accent-border: #bed2e5;
+  --accent: #526b5d;
+  --accent-hover: #465d50;
+  --accent-active: #3a4e43;
+  --accent-soft: #eaf0eb;
+  --accent-border: #c5d3c9;
   --accent-ink: #ffffff;
 
   /* --- Status ------------------------------------------------------------
-   * Muted on purpose: a wrong answer should inform, not alarm.
+   * Muted on purpose: a wrong answer should inform, not alarm. Status is
+   * never carried by colour alone; every use pairs it with text or an icon.
    */
-  --success: #2f7351;
-  --success-soft: #e7f1ea;
-  --success-border: #bcd9c8;
+  --success: #3f7253;
+  --success-soft: #e7f0e9;
+  --success-border: #bfd6c6;
 
-  --danger: #a4382e;
-  --danger-soft: #f8eae7;
-  --danger-border: #e6c3bd;
+  --danger: #a8463f;
+  --danger-soft: #f8ebe9;
+  --danger-border: #e8c4c0;
 
-  --warning: #8f6318;
-  --warning-soft: #f8f0df;
-  --warning-border: #e4d2ab;
+  --warning: #8a6417;
+  --warning-soft: #f6efdf;
+  --warning-border: #e2d2ac;
 
   /* --- CEFR levels -------------------------------------------------------
-   * A single hue deepening from Pre-A1 to C2, so the ramp itself reads as
+   * One hue deepening from Pre-A1 to C2, so the ramp itself reads as
    * progress. Not seven unrelated colours.
    */
-  --level-pre-a1: #93b0c9;
-  --level-a1: #7a9dbb;
-  --level-a2: #5f89ac;
-  --level-b1: #44739c;
-  --level-b2: #2e5b8a;
-  --level-c1: #254a71;
-  --level-c2: #1b3755;
+  --level-pre-a1: #b3c2b6;
+  --level-a1: #95a99b;
+  --level-a2: #7a9282;
+  --level-b1: #637c6c;
+  --level-b2: #526b5d;
+  --level-c1: #3f5548;
+  --level-c2: #2d3e34;
+  --level-ink-light: #20231f; /* text on the three palest levels */
+  --level-ink-dark: #ffffff;
 
   /* Marks drawn on a level-coloured cover. */
-  --cover-ink: rgba(255, 255, 255, 0.92);
-  --cover-ring: rgba(255, 255, 255, 0.28);
+  --cover-ink: rgba(255, 255, 255, 0.94);
+  --cover-ring: rgba(255, 255, 255, 0.3);
   --cover-dot: rgba(255, 255, 255, 0.55);
 
   /* --- Type --------------------------------------------------------------
-   * Serif headings give the warm, editorial, human feel. System sans for UI and
-   * body keeps it fast and avoids a webfont round-trip on a phone.
+   * Manrope for display, Inter for everything read. Sizes from --text-lg up
+   * scale fluidly between a 320px phone and a desktop.
    */
-  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
-  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+  --font-display: "Manrope", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
-  --text-xs: 0.75rem;    /* 12 - badges, captions */
-  --text-sm: 0.8125rem;  /* 13 - helper text */
-  --text-base: 0.9375rem;/* 15 - UI default */
-  --text-md: 1rem;       /* 16 - body copy, inputs (never below 16 on mobile) */
-  --text-lg: 1.125rem;   /* 18 */
-  --text-xl: 1.3125rem;  /* 21 */
-  --text-2xl: 1.5rem;    /* 24 */
-  --text-3xl: 1.875rem;  /* 30 */
+  --text-xs: 0.75rem;     /* 12 - badges, captions */
+  --text-sm: 0.875rem;    /* 14 - helper text */
+  --text-base: 0.9375rem; /* 15 - UI default */
+  --text-md: 1rem;        /* 16 - body copy, inputs (never below 16 on mobile) */
+  --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-xl: clamp(1.25rem, 1.15rem + 0.45vw, 1.4375rem);
+  --text-2xl: clamp(1.4375rem, 1.3rem + 0.7vw, 1.75rem);
+  --text-3xl: clamp(1.75rem, 1.5rem + 1.2vw, 2.375rem);
+  --text-display: clamp(2.25rem, 1.7rem + 2.6vw, 3.5rem);
+  --text-reading: clamp(1.0625rem, 1rem + 0.3vw, 1.1875rem); /* lesson prose */
 
-  --leading-tight: 1.22;
+  --leading-tight: 1.2;
   --leading-snug: 1.4;
   --leading-normal: 1.55;
-  --leading-relaxed: 1.7; /* lesson prose */
+  --leading-relaxed: 1.72; /* lesson prose */
 
   --weight-regular: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
   --weight-bold: 700;
+  --weight-display: 700;   /* Manrope headings */
 
-  --tracking-tight: -0.011em;
+  --tracking-tight: -0.015em;
+  --tracking-display: -0.025em;
   --tracking-wide: 0.02em;
   --tracking-caps: 0.08em;
 
@@ -129,19 +205,20 @@
   --radius-pill: 999px;
 
   /* --- Elevation ---------------------------------------------------------
-   * Three steps, warm-tinted and soft. Shadows separate layers; they are not
+   * Soft, warm-neutral and few. Shadows separate layers; they are not
    * decoration.
    */
-  --shadow-sm: 0 1px 2px rgba(28, 26, 23, 0.04), 0 1px 3px rgba(28, 26, 23, 0.04);
-  --shadow-md: 0 2px 4px rgba(28, 26, 23, 0.04), 0 6px 16px -4px rgba(28, 26, 23, 0.10);
-  --shadow-lg: 0 4px 8px rgba(28, 26, 23, 0.04), 0 16px 36px -10px rgba(28, 26, 23, 0.18);
-  --shadow-primary: 0 1px 2px rgba(29, 60, 91, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --shadow-chip: 0 1px 4px rgba(28, 26, 23, 0.18);
-  --shadow-header: 0 6px 16px -14px rgba(28, 26, 23, 0.35);
-  --shadow-nav: 0 -1px 0 var(--divider), 0 -6px 20px -12px rgba(28, 26, 23, 0.12);
+  --shadow-sm: 0 1px 2px rgba(32, 35, 31, 0.04), 0 1px 3px rgba(32, 35, 31, 0.04);
+  --shadow-md: 0 2px 4px rgba(32, 35, 31, 0.04), 0 6px 16px -4px rgba(32, 35, 31, 0.1);
+  --shadow-lg: 0 4px 8px rgba(32, 35, 31, 0.04), 0 16px 36px -10px rgba(32, 35, 31, 0.18);
+  --shadow-primary: 0 1px 2px rgba(58, 78, 67, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-chip: 0 1px 4px rgba(32, 35, 31, 0.18);
+  --shadow-header: 0 6px 16px -14px rgba(32, 35, 31, 0.35);
+  --shadow-nav: 0 -1px 0 var(--divider), 0 -6px 20px -12px rgba(32, 35, 31, 0.12);
+  --shadow-sheet: 0 -8px 32px -8px rgba(32, 35, 31, 0.22);
 
   /* --- Layout ------------------------------------------------------------ */
-  --content-max: 40rem;    /* reading measure */
+  --content-max: 42rem;    /* reading measure, about 70 characters */
   --app-max: 68rem;        /* desktop shell */
   --nav-height: 3.5rem;    /* bottom nav, excluding safe area */
   --header-height: 3.25rem;
@@ -150,10 +227,10 @@
   --gutter: var(--space-4);
 
   /* --- Motion ------------------------------------------------------------
-   * Short and functional. Anything longer feels decorative.
+   * Short and functional: micro 120-180ms, small 180-240ms, large ~280ms.
    */
-  --duration-fast: 90ms;
-  --duration: 150ms;
+  --duration-fast: 120ms;
+  --duration: 180ms;
   --duration-slow: 280ms;
   --ease: cubic-bezier(0.32, 0.72, 0.3, 1);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -161,6 +238,9 @@
   --enter-distance: 10px;   /* how far content rises as it appears */
 
   --focus-ring: 0 0 0 3px var(--accent-border);
+  --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236c716a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f645e' stroke-width='1.6'%3E%3Cpath d='M4 6.5 8 10.5l4-4'/%3E%3C/svg%3E");
+  --focus-outline: 2px solid var(--accent);
 
   --z-nav: 100;
   --z-header: 90;
@@ -168,8 +248,68 @@
   --z-toast: 300;
 }
 
-/* Dark mode is out of MVP scope. The tokens are grouped so it can be added
- * later by overriding this block alone. */
+/* --- Dark theme ------------------------------------------------------------
+ * Same structure, re-tuned: the accent lightens so it still reads on a dark
+ * surface, and buttons carry dark text on it.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #151714;
+  --canvas-sunken: #1c1f1b;
+  --surface: #20231f;
+  --surface-raised: #272b26;
+  --overlay: rgba(0, 0, 0, 0.55);
+
+  --border: #343831;
+  --border-strong: #4a4f47;
+  --divider: #2b2f29;
+  --border-input: #71776d;
+
+  --ink: #f2f3ee;
+  --ink-muted: #a5aaa2;
+  --ink-subtle: #959a92;
+  --ink-inverse: #151714;
+
+  --accent: #93b39f;
+  --accent-hover: #a5c1af;
+  --accent-active: #b8cfc0;
+  --accent-soft: #26312a;
+  --accent-border: #3d5145;
+  --accent-ink: #141a16;
+
+  --success: #85bb98;
+  --success-soft: #1f2e24;
+  --success-border: #35503e;
+
+  --danger: #e3918b;
+  --danger-soft: #362322;
+  --danger-border: #5a3734;
+
+  --warning: #d9b067;
+  --warning-soft: #332b1b;
+  --warning-border: #57482a;
+
+  --level-pre-a1: #a3b5a8;
+  --level-a1: #8aa092;
+  --level-a2: #6f8879;
+  --level-b1: #5b7466;
+  --level-b2: #4d6658;
+  --level-c1: #3e5447;
+  --level-c2: #304237;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 8px 20px -6px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.25), 0 18px 40px -10px rgba(0, 0, 0, 0.6);
+  --shadow-primary: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-chip: 0 1px 4px rgba(0, 0, 0, 0.4);
+  --shadow-header: 0 6px 16px -12px rgba(0, 0, 0, 0.7);
+  --shadow-nav: 0 -1px 0 var(--divider), 0 -6px 20px -12px rgba(0, 0, 0, 0.6);
+  --shadow-sheet: 0 -8px 32px -8px rgba(0, 0, 0, 0.6);
+
+  --search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23959a92' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a5aaa2' stroke-width='1.6'%3E%3Cpath d='M4 6.5 8 10.5l4-4'/%3E%3C/svg%3E");
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root {

@@ -36,7 +36,7 @@ body[data-auth="pending"] .auth {
 
 h1, h2, h3, h4 {
   font-family: var(--font-display);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-display);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-tight);
   color: var(--ink);
@@ -100,6 +100,7 @@ body[data-scrolled] .app-header {
   flex: 1;
   min-width: 0;
   font-family: var(--font-display);
+  font-weight: var(--weight-display);
   font-size: var(--text-lg);
   letter-spacing: var(--tracking-tight);
   white-space: nowrap;
@@ -128,8 +129,9 @@ body[data-scrolled] .app-header--large .app-header__title {
   flex: 1;
   min-width: 0;
   font-family: var(--font-display);
+  font-weight: var(--weight-display);
   font-size: var(--text-lg);
-  letter-spacing: 0.14em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
@@ -254,7 +256,8 @@ body[data-scrolled] .app-header--large .app-header__title {
 
 .page-intro__title {
   font-size: var(--text-3xl);
-  line-height: 1.15;
+  line-height: 1.12;
+  letter-spacing: var(--tracking-display);
 }
 
 .page-intro__lead {
@@ -299,11 +302,11 @@ body[data-scrolled] .app-header--large .app-header__title {
  * students actually read. */
 .prose {
   max-width: var(--content-max);
-  font-size: var(--text-md);
+  font-size: var(--text-reading);
   line-height: var(--leading-relaxed);
 }
 
-.prose > * + * { margin-top: var(--space-4); }
+.prose > * + * { margin-top: 1.1em; }
 
 .prose h2,
 .prose h3 {
@@ -346,7 +349,7 @@ body[data-scrolled] .app-header--large .app-header__title {
 /* --- Motion -------------------------------------------------------------
  * Page changes use cross-document View Transitions: the header and nav hold
  * still while the content slides in, backwards when going back, and section
- * tabs simply cross-fade. js/transitions.js labels the direction. Browsers
+ * tabs simply cross-fade. js/head.js labels the direction. Browsers
  * without support get a short fade-up on the page content instead. Content
  * that arrives after a query rises into place, one block after another.
  */

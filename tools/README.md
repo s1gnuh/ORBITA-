@@ -6,7 +6,7 @@ Build-time helpers. Not deployed (`.vercelignore`), not loaded by the app.
 
     node tools/make-icons.mjs
 
-Writes every file in `assets/icons/`. Because `/assets/` is served as
+Writes every file in `assets/brand/`. Because `/assets/` is served as
 immutable, a changed icon needs a new file name (and the references in the
 pages, `manifest.json` and `service-worker.js` updated with it).
 

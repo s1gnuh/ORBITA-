@@ -8,6 +8,7 @@
 import { supabase, describeError } from './supabase.js';
 import { UPLOAD_LIMITS } from './config.js';
 import { qs, el, clear, setMessage, setBusy } from './utils.js';
+import { confirmDialog, debounce } from './ui.js';
 
 /* --- Router hooks -------------------------------------------------------
  * admin.js owns routing; views in other modules only need to repaint and
@@ -201,7 +202,7 @@ export function dangerZone(label, explanation, action) {
   const message = formMessage();
   const trigger = button(label, 'danger');
   trigger.addEventListener('click', async () => {
-    if (!window.confirm(`${label}?\n\n${explanation}`)) return;
+    if (!(await confirmDelete(`${label}?`, explanation, label))) return;
     setBusy(trigger, true, 'Deleting…');
     try {
       await action();
@@ -372,4 +373,34 @@ export async function lessonFilePaths(lessonIds) {
     ...attachments.data.map((row) => row.storage_path),
     ...vocabulary.data.map((row) => row.audio_path),
   ];
+}
+
+/* Destructive confirmations share one wording pattern: the question as the
+ * title, the consequence as the body, a red action, and focus on Cancel. */
+export function confirmDelete(title, body, confirmLabel = 'Delete') {
+  return confirmDialog({ title, body, confirmLabel, danger: true });
+}
+
+/* A search box that filters a list in place by its visible text. For lists
+ * of a few hundred rows this is instant and needs no extra query. */
+export function filterBox(list, { label, placeholder }) {
+  const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const input = el('input', {
+    className: 'input search__input',
+    attrs: { type: 'search', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' },
+  });
+  const status = el('p', { className: 'text-subtle text-sm', attrs: { role: 'status', 'aria-live': 'polite' } });
+  const empty = el('p', { className: 'empty__text filter-empty', text: 'Nothing matches that search.', attrs: { hidden: true } });
+  input.addEventListener('input', debounce(() => {
+    const words = fold(input.value.trim()).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const row of list.children) {
+      const hit = words.every((word) => fold(row.textContent).includes(word));
+      row.hidden = !hit;
+      if (hit) shown += 1;
+    }
+    empty.hidden = shown > 0;
+    status.textContent = words.length ? `${shown} of ${list.children.length} shown` : '';
+  }, 150));
+  return el('div', { className: 'search filter-box', attrs: { role: 'search' }, children: [input, status, empty] });
 }

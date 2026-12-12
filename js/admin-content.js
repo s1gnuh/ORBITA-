@@ -11,7 +11,7 @@ import { el, validateFile } from './utils.js';
 import {
   refresh, collapsible, expand, formMessage, sectionHead, field, textInput, textArea,
   selectInput, smallButton, deleteButton, actions, inlineCreate, onSubmit, onAction,
-  invalid, orderButtons, normalizedMime, uploadBody, storageName, removeFiles,
+  invalid, orderButtons, normalizedMime, uploadBody, storageName, removeFiles, confirmDelete,
 } from './admin-kit.js';
 
 const PARTS_OF_SPEECH = [
@@ -74,7 +74,7 @@ function vocabularyCard(entry, index, entries, message) {
   collapsible(`vocab:${entry.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!window.confirm(`Delete “${entry.term}”?`)) return;
+    if (!(await confirmDelete(`Delete “${entry.term}”?`, 'The word and its pronunciation audio are removed, along with students’ flashcard progress for it.'))) return;
     const { error } = await supabase.from('vocabulary').delete().eq('id', entry.id);
     if (error) throw error;
     await removeFiles(BUCKETS.media, [entry.audio_path]);
@@ -262,7 +262,7 @@ function grammarCard(topic, index, topics, message) {
   collapsible(`grammar:${topic.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!window.confirm(`Delete “${topic.title}”?`)) return;
+    if (!(await confirmDelete(`Delete “${topic.title}”?`, 'This grammar topic is removed from the lesson.'))) return;
     const { error } = await supabase.from('grammar_topics').delete().eq('id', topic.id);
     if (error) throw error;
     await refresh();

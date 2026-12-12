@@ -13,7 +13,7 @@
  * asks it to take over (js/pwa.js), so nobody is reloaded mid-exercise.
  */
 
-const VERSION = 'orbita-v3';
+const VERSION = 'orbita-v4';
 
 const PRECACHE = [
   '/',
@@ -23,6 +23,8 @@ const PRECACHE = [
 
   '/pages/login.html',
   '/pages/register.html',
+  '/pages/forgot-password.html',
+  '/pages/reset-password.html',
   '/pages/dashboard.html',
   '/pages/explore.html',
   '/pages/my-learning.html',
@@ -52,7 +54,9 @@ const PRECACHE = [
   '/js/lessons.js',
   '/js/vocabulary.js',
   '/js/srs.js',
-  '/js/transitions.js',
+  '/js/head.js',
+  '/js/ui.js',
+  '/js/preferences.js',
   '/js/exercises.js',
   '/js/profile.js',
   '/js/admin.js',
@@ -61,12 +65,14 @@ const PRECACHE = [
   '/js/admin-exercises.js',
 
   '/assets/vendor/supabase-js-2.120.0.js',
-  '/assets/icons/favicon.svg',
-  '/assets/icons/icon-32.png',
-  '/assets/icons/icon-192.png',
-  '/assets/icons/icon-512.png',
-  '/assets/icons/icon-maskable-512.png',
-  '/assets/icons/apple-touch-icon.png',
+  '/assets/fonts/inter-latin-wght-normal.woff2',
+  '/assets/fonts/manrope-latin-wght-normal.woff2',
+  '/assets/brand/favicon.svg',
+  '/assets/brand/icon-32.png',
+  '/assets/brand/icon-192.png',
+  '/assets/brand/icon-512.png',
+  '/assets/brand/icon-maskable-512.png',
+  '/assets/brand/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {

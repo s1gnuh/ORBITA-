@@ -9,6 +9,7 @@
 import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { qs, setMessage, setBusy } from './utils.js';
+import { enhancePasswordFields, validateField, clearErrorsOnInput } from './ui.js';
 
 let cachedProfile = null;
 
@@ -86,40 +87,78 @@ export async function signOut() {
   window.location.replace(ROUTES.login);
 }
 
-/* --- Form wiring -------------------------------------------------------- */
+/* --- Form wiring --------------------------------------------------------
+ * Errors appear under the field they belong to (validateField) as soon as
+ * the form is submitted, and clear while the student types. Server errors
+ * go in the message at the top. Every submit button shows a spinner and is
+ * disabled while the request runs, so nothing is sent twice.
+ */
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 8;
+
+function checkEmail(input) {
+  const value = input.value.trim();
+  if (!value) return validateField(input, 'Enter your email address.');
+  if (!EMAIL_PATTERN.test(value)) return validateField(input, 'That does not look like an email address.');
+  return validateField(input, null);
+}
+
+function checkNewPassword(input) {
+  if (input.value.length < MIN_PASSWORD) return validateField(input, `Use at least ${MIN_PASSWORD} characters.`);
+  return validateField(input, null);
+}
+
+/* Focuses the first invalid field so keyboard and screen-reader users land
+ * on the problem. */
+function focusFirstInvalid(form) {
+  form.querySelector('[aria-invalid="true"]')?.focus();
+}
+
+function prepare(form) {
+  enhancePasswordFields(form);
+  clearErrorsOnInput(form);
+}
 
 export function initLoginForm() {
   const form = qs('#login-form');
   if (!form) return;
   const message = qs('#auth-message');
   const submit = qs('#login-submit', form);
+  prepare(form);
 
-  if (new URLSearchParams(window.location.search).get('reason') === 'suspended') {
+  const reason = new URLSearchParams(window.location.search).get('reason');
+  if (reason === 'suspended') {
     setMessage(message, 'This account has been suspended. Contact your administrator.');
+  } else if (reason === 'password-updated') {
+    setMessage(message, 'Password updated. Sign in with your new password.', 'success');
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setMessage(message, '');
 
-    const email = form.email.value.trim();
-    const password = form.password.value;
-    if (!email || !password) {
-      setMessage(message, 'Enter your email and password.');
+    const emailOk = checkEmail(form.email);
+    const passwordOk = validateField(form.password, form.password.value ? null : 'Enter your password.');
+    if (!emailOk || !passwordOk) {
+      focusFirstInvalid(form);
       return;
     }
 
     setBusy(submit, true, 'Signing in…');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(submit, false);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: form.email.value.trim(),
+      password: form.password.value,
+    });
 
     if (error) {
-      setMessage(message, describeError(error));
+      setBusy(submit, false);
+      setMessage(message, error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : describeError(error));
       return;
     }
 
     const next = new URLSearchParams(window.location.search).get('next');
-    window.location.replace(next && next.startsWith('/') ? next : ROUTES.home);
+    window.location.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : ROUTES.home);
   });
 }
 
@@ -128,28 +167,25 @@ export function initRegisterForm() {
   if (!form) return;
   const message = qs('#auth-message');
   const submit = qs('#register-submit', form);
+  prepare(form);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setMessage(message, '');
 
     const fullName = form.fullName.value.trim();
-    const email = form.email.value.trim();
-    const password = form.password.value;
-
-    if (fullName.length < 2) {
-      setMessage(message, 'Enter your name.');
-      return;
-    }
-    if (password.length < 8) {
-      setMessage(message, 'Use a password of at least 8 characters.');
+    const nameOk = validateField(form.fullName, fullName.length < 2 ? 'Enter your name.' : null);
+    const emailOk = checkEmail(form.email);
+    const passwordOk = checkNewPassword(form.password);
+    if (!nameOk || !emailOk || !passwordOk) {
+      focusFirstInvalid(form);
       return;
     }
 
     setBusy(submit, true, 'Creating account…');
     const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
+      email: form.email.value.trim(),
+      password: form.password.value,
       options: { data: { full_name: fullName } },
     });
     setBusy(submit, false);
@@ -172,5 +208,83 @@ export function initRegisterForm() {
     }
 
     window.location.replace(ROUTES.home);
+  });
+}
+
+/* Forgot password: Supabase emails a one-time link back to the reset page.
+ * The reply is the same whether or not the address has an account, so the
+ * form cannot be used to discover who is registered. */
+export function initForgotForm() {
+  const form = qs('#forgot-form');
+  if (!form) return;
+  const message = qs('#auth-message');
+  const submit = qs('#forgot-submit', form);
+  prepare(form);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    setMessage(message, '');
+    if (!checkEmail(form.email)) {
+      focusFirstInvalid(form);
+      return;
+    }
+
+    setBusy(submit, true, 'Sending…');
+    const { error } = await supabase.auth.resetPasswordForEmail(form.email.value.trim(), {
+      redirectTo: new URL(ROUTES.resetPassword, window.location.origin).href,
+    });
+    setBusy(submit, false);
+
+    if (error) {
+      setMessage(message, describeError(error));
+      return;
+    }
+    form.hidden = true;
+    setMessage(
+      message,
+      'If that address has an ORBITA account, a link to choose a new password is on its way. It works once and expires within the hour.',
+      'success',
+    );
+  });
+}
+
+/* Reset password: the link from the email signs the student in for this
+ * one purpose (supabase-js reads it from the URL); they choose a new password
+ * and sign in with it. */
+export async function initResetForm() {
+  const form = qs('#reset-form');
+  if (!form) return;
+  const message = qs('#auth-message');
+  const submit = qs('#reset-submit', form);
+  prepare(form);
+
+  const session = await getSession();
+  document.body.dataset.auth = 'ready';
+  if (!session) {
+    form.hidden = true;
+    qs('#reset-expired').hidden = false;
+    return;
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    setMessage(message, '');
+    const passwordOk = checkNewPassword(form.password);
+    const matchOk = validateField(form.confirm, form.confirm.value === form.password.value ? null : 'The two passwords do not match.');
+    if (!passwordOk || !matchOk) {
+      focusFirstInvalid(form);
+      return;
+    }
+
+    setBusy(submit, true, 'Saving…');
+    const { error } = await supabase.auth.updateUser({ password: form.password.value });
+    if (error) {
+      setBusy(submit, false);
+      setMessage(message, describeError(error));
+      return;
+    }
+    cachedProfile = null;
+    await supabase.auth.signOut();
+    window.location.replace(`${ROUTES.login}?reason=password-updated`);
   });
 }

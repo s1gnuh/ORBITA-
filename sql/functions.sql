@@ -37,6 +37,24 @@ as $$
   order by m.sort_order, m.created_at, l.sort_order, l.created_at;
 $$;
 
+-- Number of published lessons per course, for the catalogue (Explore).
+-- Counts only; lesson content stays behind the enrolment policy.
+create or replace function public.course_lesson_counts()
+returns table (course_id uuid, lessons integer)
+language sql
+security definer
+set search_path = public
+stable
+as $
+  select c.id, count(l.id)::integer
+  from public.courses c
+  left join public.course_modules m on m.course_id = c.id
+  left join public.lessons l on l.module_id = m.id and l.is_published
+  where auth.uid() is not null
+    and (c.is_published or public.is_admin())
+  group by c.id;
+$;
+
 -- ---------------------------------------------------------------------------
 -- Assessment helpers (internal — not callable from the browser)
 -- ---------------------------------------------------------------------------
@@ -465,6 +483,7 @@ revoke execute on function public.exercise_questions_safe(uuid)     from public,
 revoke execute on function public.can_take_exercise(uuid)           from public, anon;
 
 revoke execute on function public.course_outline(uuid)              from public, anon;
+revoke execute on function public.course_lesson_counts()           from public, anon;
 revoke execute on function public.exercise_overview(uuid)           from public, anon;
 revoke execute on function public.start_exercise_attempt(uuid)      from public, anon;
 revoke execute on function public.submit_exercise_attempt(uuid, jsonb) from public, anon;
@@ -472,6 +491,7 @@ revoke execute on function public.attempt_review(uuid)              from public,
 
 grant execute on function public.can_take_exercise(uuid)            to authenticated;
 grant execute on function public.course_outline(uuid)               to authenticated;
+grant execute on function public.course_lesson_counts()            to authenticated;
 grant execute on function public.exercise_overview(uuid)            to authenticated;
 grant execute on function public.start_exercise_attempt(uuid)       to authenticated;
 grant execute on function public.submit_exercise_attempt(uuid, jsonb) to authenticated;

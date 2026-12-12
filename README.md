@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/icons/icon-192.png" width="88" height="88" alt="ORBITA logo">
+<img src="assets/brand/icon-192.png" width="88" height="88" alt="ORBITA logo">
 
 # ORBITA
 
@@ -37,13 +37,14 @@ It is built deliberately small and dependable:
 
 | Area | What it does |
 |---|---|
-| **Catalogue** | Published courses grouped by CEFR level, with level filters, cover images and an *Enrolled* marker. |
+| **Catalogue** | Published courses grouped by CEFR level, with search, level filters, lesson counts, cover images and an *Enrolled* marker. |
 | **Course page** | Description, learning objectives, estimated duration and the full module and lesson outline, visible before enrolling. Shows progress and *Continue* after enrolling. |
-| **Lesson reader** | Lesson text, inline images, an audio player with expandable transcript, and PDFs opened through short-lived signed links. Also vocabulary with pronunciation, grammar topics, related exercises, *Mark complete*, bookmarks and previous/next navigation. |
-| **Flashcards** | Anki-style spaced repetition. Decks cover a lesson, a course or all vocabulary. Each deck shows *New · Learning · To review* counts; you reveal the answer, then rate recall *Again / Hard / Good / Easy*, and every rating shows its next interval. Keyboard shortcuts are included. |
-| **Exercises & tests** | Five question types: multiple choice, true/false, fill in the blank, matching, short answer. Timed attempts auto-submit at zero, and answers survive a reload. Results come with a full answer review and explanations. |
+| **Lesson reader** | Lesson text with the lesson's vocabulary highlighted in place, inline images, an audio player with expandable transcript, and PDFs opened through short-lived signed links. Also vocabulary with pronunciation, grammar topics, related exercises, *Mark complete*, bookmarks and previous/next navigation. |
+| **Flashcards** | Anki-style spaced repetition. Decks cover a lesson, a course or all vocabulary. Each deck shows *New · Learning · To review* counts; you reveal the answer, then rate recall *Again / Hard / Good / Easy*, and every rating shows its next interval. Tap the card to turn it; keyboard shortcuts are included. |
+| **Exercises & tests** | Five question types: multiple choice, true/false, fill in the blank, matching, short answer. A progress bar tracks answered questions, submitting asks for confirmation, timed attempts auto-submit at zero, and answers survive a reload. Results come with a full answer review and explanations. |
 | **Home** | Continue learning, course progress, recently opened lessons, completed lessons and latest results. Every figure comes from real records. |
 | **My Learning** | Enrolled courses, flashcards due today, bookmarked lessons. |
+| **Account** | Sign in, register and password reset by email, with inline validation and a show-password toggle. Profile holds your name, light / dark / system theme and how many new flashcards to introduce a day. |
 
 ### For administrators
 
@@ -92,20 +93,23 @@ flowchart LR
 ### Project structure
 
 ```
-index.html              entry: redirects to Home or Sign in
+index.html              landing page; signed-in visitors go straight to Home
 offline.html            offline fallback page
 manifest.json           Web App Manifest
 service-worker.js       app shell cache and update flow
 vercel.json             security headers, CSP, caching rules
 assets/
-  icons/                generated app icons (tools/make-icons.mjs)
+  brand/                generated app icons (tools/make-icons.mjs)
+  fonts/                Inter and Manrope, self-hosted (SIL OFL)
   vendor/               supabase-js bundled as one ES module
 css/
   reset · variables (design tokens) · global · components · responsive
 js/
   app.js  entry.js  pwa.js           bootstrap, routing, service worker
   config.js  supabase.js  auth.js     configuration, client, auth gate
-  navigation.js  utils.js             shared UI and helpers
+  head.js                            theme and page transitions, before first paint
+  navigation.js  utils.js  ui.js      shared UI: nav, helpers, dialogs, toasts
+  preferences.js                      device settings (theme, new cards a day)
   progress.js  courses.js  lessons.js student pages
   vocabulary.js  srs.js                flashcards and scheduler
   exercises.js  profile.js
@@ -171,7 +175,9 @@ in the `Content-Security-Policy` header in `vercel.json`.
 
 In **Authentication → URL Configuration**, set the **Site URL** and
 **Redirect URLs** to your deployment's domain (and `http://localhost:<port>`
-for local work), so signup confirmation links land in the app.
+for local work), so signup confirmation links land in the app. Add
+`https://<your-domain>/pages/reset-password.html` to **Redirect URLs** as well:
+the password-reset email links there.
 
 ### 5. Run locally
 

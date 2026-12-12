@@ -28,7 +28,7 @@ import {
   field, textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton,
   levelChip, stat, actions, inlineCreate, dangerZone, onSubmit, onAction, invalid,
   orderButtons, normalizedMime, kindFromMime, uploadBody, storageName, removeFiles,
-  lessonFilePaths,
+  lessonFilePaths, confirmDelete, filterBox,
 } from './admin-kit.js';
 import {
   loadLessonVocabulary, vocabularySection, loadLessonGrammar, grammarSection,
@@ -193,7 +193,7 @@ async function viewCourses(ctx) {
       (a.levels?.sort_order ?? 99) - (b.levels?.sort_order ?? 99) || a.title.localeCompare(b.title),
   );
 
-  const list = el('div', { className: 'stack' });
+  const list = el('div', { className: data.length ? 'list' : 'stack' });
   if (!data.length) {
     emptyState(list, {
       title: 'No courses yet',
@@ -238,6 +238,7 @@ async function viewCourses(ctx) {
         el('a', { className: 'btn btn--primary', text: 'New course', attrs: { href: '#course/new' } }),
       ],
     }),
+    data.length > 5 ? filterBox(list, { label: 'Search courses', placeholder: 'Search by title or level' }) : null,
     list,
   );
 }
@@ -419,7 +420,7 @@ function coverSection(course) {
   });
 
   onAction(remove, message, 'Removing…', async () => {
-    if (!window.confirm('Remove the cover image?')) return;
+    if (!(await confirmDelete('Remove the cover image?', 'The course falls back to its level-coloured cover.', 'Remove'))) return;
     const { error } = await supabase.from('courses').update({ cover_path: null }).eq('id', course.id);
     if (error) throw error;
     await removeFiles(BUCKETS.covers, [current]);
@@ -490,10 +491,13 @@ function moduleCard(module, index, modules, message) {
 
   onAction(remove, message, '…', async () => {
     const lessonCount = module.lessons.length;
-    const prompt = lessonCount
-      ? `Delete “${module.title}” and its ${lessonCount} lesson${lessonCount === 1 ? '' : 's'}? Their files, exercises and student results are deleted too. This cannot be undone.`
-      : `Delete “${module.title}”?`;
-    if (!window.confirm(prompt)) return;
+    const ok = await confirmDelete(
+      `Delete “${module.title}”?`,
+      lessonCount
+        ? `Its ${lessonCount} lesson${lessonCount === 1 ? '' : 's'}, their files, exercises and student results are deleted too. This cannot be undone.`
+        : 'The module is empty.',
+    );
+    if (!ok) return;
 
     const paths = await lessonFilePaths(module.lessons.map((lesson) => lesson.id));
     const { error } = await supabase.from('course_modules').delete().eq('id', module.id);
@@ -807,7 +811,7 @@ function attachmentRow(attachment, index, attachments, message) {
   collapsible(`attachment:${attachment.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!window.confirm(`Delete “${attachment.title || attachment.file_name}”?`)) return;
+    if (!(await confirmDelete(`Delete “${attachment.title || attachment.file_name}”?`, 'The file is removed from the lesson and from storage.'))) return;
     const { error } = await supabase.from('lesson_attachments').delete().eq('id', attachment.id);
     if (error) throw error;
     await removeFiles(BUCKETS.media, [attachment.storage_path]);
@@ -989,7 +993,7 @@ async function viewStudents(ctx) {
   const enrolled = new Map();
   for (const row of enrolments.data) enrolled.set(row.student_id, (enrolled.get(row.student_id) ?? 0) + 1);
 
-  const list = el('div', { className: 'stack stack--tight' });
+  const list = el('div', { className: profiles.data.length ? 'list' : 'stack' });
   if (!profiles.data.length) {
     emptyState(list, { title: 'No accounts yet', text: 'Accounts appear here after people register.' });
   }
@@ -1017,7 +1021,12 @@ async function viewStudents(ctx) {
     );
   }
 
-  paint(ctx, intro('Accounts', 'Students'), list);
+  paint(
+    ctx,
+    intro('Accounts', 'Students'),
+    profiles.data.length > 5 ? filterBox(list, { label: 'Search students', placeholder: 'Search by name or email' }) : null,
+    list,
+  );
 }
 
 async function viewStudent(ctx, id) {
@@ -1061,7 +1070,7 @@ async function viewStudent(ctx, id) {
     title: isSelf ? 'You cannot suspend your own account' : null,
   });
   onAction(toggle, statusMessage, '…', async () => {
-    if (!suspended && !window.confirm(`Suspend ${account.full_name || account.email}? They are signed out on their next visit.`)) {
+    if (!suspended && !(await confirmDelete(`Suspend ${account.full_name || account.email}?`, 'They are signed out on their next visit and cannot sign in until reactivated.', 'Suspend'))) {
       return;
     }
     const { error } = await supabase

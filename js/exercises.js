@@ -14,6 +14,7 @@ import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { qs, el, clear, setMessage, setBusy, formatDate, formatDuration, param } from './utils.js';
+import { confirmDialog } from './ui.js';
 
 const STORE_PREFIX = 'orbita:attempt:';
 const TYPE_LABELS = {
@@ -227,27 +228,35 @@ function runAttempt(overview, attempt) {
 
   const counter = el('span', { className: 'quiz-bar__count' });
   const clock = el('span', { className: 'quiz-bar__clock', attrs: { role: 'timer', 'aria-live': 'off' } });
-  const bar = el('div', { className: 'quiz-bar', children: [counter, clock] });
+  const fill = el('span', { className: 'quiz-bar__fill' });
+  const bar = el('div', {
+    className: 'quiz-bar',
+    children: [
+      el('div', { className: 'quiz-bar__row', children: [counter, clock] }),
+      el('span', { className: 'quiz-bar__track', attrs: { 'aria-hidden': 'true' }, children: [fill] }),
+    ],
+  });
 
+  /* Each question card shows a tick once it has an answer. */
   const paintCount = () => {
     const done = questions.filter((q) => isAnswered(q, answers[q.id])).length;
     counter.textContent = `${done} of ${questions.length} answered`;
+    fill.style.transform = `scaleX(${questions.length ? done / questions.length : 0})`;
+    for (const q of questions) {
+      host.querySelector(`[data-question="${q.id}"]`)?.classList.toggle('question--answered', isAnswered(q, answers[q.id]));
+    }
     return questions.length - done;
   };
 
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'alert' } });
-  const confirmNote = el('p', { className: 'alert alert--info', attrs: { hidden: true } });
   const submit = el('button', { className: 'btn btn--primary btn--block', text: 'Submit answers', attrs: { type: 'button' } });
 
-  /* Any change cancels a pending "submit anyway?" confirmation. */
+  /* Every answer is saved on this device as it changes, so a reload or a
+   * lost connection never loses work. */
   const update = (questionId, value) => {
     answers[questionId] = value;
     saveAnswers(attempt.attempt_id, answers);
     paintCount();
-    if (!submitting) {
-      confirmNote.hidden = true;
-      submit.textContent = 'Submit answers';
-    }
   };
 
   async function send(auto) {
@@ -272,15 +281,19 @@ function runAttempt(overview, attempt) {
     }
   }
 
-  submit.addEventListener('click', () => {
+  /* Always asked first: submitting is final. Blank questions are named. */
+  submit.addEventListener('click', async () => {
+    if (submitting) return;
     const left = paintCount();
-    if (left > 0 && confirmNote.hidden) {
-      confirmNote.textContent = `${left} question${left === 1 ? ' is' : 's are'} unanswered. Submit anyway?`;
-      confirmNote.hidden = false;
-      submit.textContent = 'Submit anyway';
-      return;
-    }
-    send(false);
+    const ok = await confirmDialog({
+      title: left ? `Submit with ${left} unanswered?` : 'Submit your answers?',
+      body: left
+        ? `${left} question${left === 1 ? ' is' : 's are'} still blank and will score zero. You cannot change answers after submitting.`
+        : 'You cannot change your answers after submitting.',
+      confirmLabel: left ? 'Submit anyway' : 'Submit',
+      cancelLabel: 'Keep working',
+    });
+    if (ok) send(false);
   });
 
   clear(host);
@@ -290,9 +303,9 @@ function runAttempt(overview, attempt) {
     el('ol', {
       className: 'quiz plain-list',
       attrs: { role: 'list' },
-      children: questions.map((question, i) => questionCard(question, i, answers[question.id], update)),
+      children: questions.map((question, i) => questionCard(question, i, answers[question.id], update, questions.length)),
     }),
-    el('div', { className: 'stack section', children: [confirmNote, message, submit] }),
+    el('div', { className: 'stack section quiz__submit', children: [message, submit] }),
   );
   paintCount();
 
@@ -316,7 +329,7 @@ function runAttempt(overview, attempt) {
   }
 }
 
-function questionCard(question, index, value, update) {
+function questionCard(question, index, value, update, total) {
   const legendId = `q-${question.id}`;
   let input;
 
@@ -381,10 +394,17 @@ function questionCard(question, index, value, update) {
 
   return el('li', {
     className: 'card question',
+    attrs: { 'data-question': question.id },
     children: [
-      el('p', {
-        className: 'question__meta',
-        text: `Question ${index + 1} · ${TYPE_LABELS[question.type] ?? ''} · ${points(question.points)} pt${Number(question.points) === 1 ? '' : 's'}`,
+      el('div', {
+        className: 'question__head',
+        children: [
+          el('p', {
+            className: 'question__meta',
+            text: `Question ${index + 1} of ${total} · ${TYPE_LABELS[question.type] ?? ''} · ${points(question.points)} pt${Number(question.points) === 1 ? '' : 's'}`,
+          }),
+          el('span', { className: 'question__done', text: 'Answered' }),
+        ],
       }),
       el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { id: legendId } }),
       input,
