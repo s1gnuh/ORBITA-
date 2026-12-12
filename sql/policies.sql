@@ -70,6 +70,13 @@ create policy profiles_update_own on public.profiles
 
 -- RLS cannot restrict individual columns, so privilege escalation is blocked
 -- here: only an admin may change role or status.
+--
+-- The guard applies to requests that carry a user token. With no token
+-- auth.uid() is null, which means the SQL editor, a migration or the
+-- service_role key — all of which already bypass RLS entirely, so refusing
+-- them buys nothing and would leave no way to appoint the first administrator.
+-- A student cannot reach this path by dropping their token: anon holds no
+-- privileges on these tables at all.
 create or replace function public.guard_profile_privileges()
 returns trigger
 language plpgsql
@@ -78,6 +85,7 @@ set search_path = public
 as $$
 begin
   if (new.role is distinct from old.role or new.status is distinct from old.status)
+     and auth.uid() is not null
      and not public.is_admin() then
     raise exception 'Only an administrator may change role or status';
   end if;

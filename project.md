@@ -313,7 +313,10 @@ _Last updated: 2026-12-12_
 - **2026-12-12** — A `guard_profile_privileges` trigger blocks anyone but an
   admin from changing `role` or `status`. _Why:_ RLS is row-level, so an
   update policy that lets students edit their own profile would otherwise let
-  them promote themselves.
+  them promote themselves. _How to apply:_ the guard only fires when
+  `auth.uid()` is non-null, so the SQL editor and service_role can still
+  appoint the first administrator; anon cannot abuse the gap because it holds
+  no table privileges.
 - **2026-12-12** — Database text never reaches `innerHTML`. `utils.el` sets
   `textContent`, and lesson prose renders through `renderParagraphs`.
   _Why:_ admin-authored content would otherwise be a stored-XSS path.
