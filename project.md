@@ -448,6 +448,10 @@ _Last updated: 2026-12-12_
   schedule; tampering only hurts themselves, unlike scores. `is_learned` is
   kept and means "graduated to review".
 
+- **2026-12-12** — The project is released under the MIT License
+  (`LICENSE`, copyright holder: the GitHub account `s1gnuh`). The vendored
+  supabase-js keeps its own MIT notice.
+
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English
   learning content? Vocabulary already carries Vietnamese meanings.

@@ -10,7 +10,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-[Dùng thử](https://orbita-five-ecru.vercel.app) · [Tính năng](#tính-năng) · [Bắt đầu](#bắt-đầu) · [Kiến trúc](#kiến-trúc) · [Bảo mật](#mô-hình-bảo-mật)
+[Dùng thử](https://orbita-five-ecru.vercel.app) · [Giấy phép MIT](LICENSE) · [Tính năng](#tính-năng) · [Bắt đầu](#bắt-đầu) · [Kiến trúc](#kiến-trúc) · [Bảo mật](#mô-hình-bảo-mật)
 
 </div>
 
@@ -266,4 +266,6 @@ nhật: phạm vi, ràng buộc, trạng thái từng giai đoạn và nhật k�
 
 ## Giấy phép
 
-Dự án chưa công bố giấy phép. Mọi quyền thuộc về tác giả.
+Phát hành theo [Giấy phép MIT](LICENSE).
+
+File đóng gói `assets/vendor/supabase-js-*.js` thuộc bản quyền của Supabase, cũng theo giấy phép MIT.

@@ -10,7 +10,7 @@ A mobile-first Progressive Web App for structured English learning, from CEFR Pr
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[Live app](https://orbita-five-ecru.vercel.app) · [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Security](#security-model)
+[Live app](https://orbita-five-ecru.vercel.app) · [MIT License](LICENSE) · [Features](#features) · [Getting started](#getting-started) · [Architecture](#architecture) · [Security](#security-model)
 
 </div>
 
@@ -267,4 +267,6 @@ contract: scope, constraints, phase status and the decision log.
 
 ## License
 
-No license has been published yet. All rights are reserved by the author.
+Released under the [MIT License](LICENSE).
+
+The bundled `assets/vendor/supabase-js-*.js` is © Supabase and is also MIT licensed.
