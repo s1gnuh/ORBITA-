@@ -478,6 +478,19 @@ $$;
 -- public.learning_activity is written only by the triggers and log_study_time()
 -- below; students read it through learning_stats().
 
+-- A database created before migration 003 lacks the table and profile
+-- columns these functions use: say so plainly instead of failing on a
+-- missing column halfway through.
+do $$
+begin
+  if to_regclass('public.learning_activity') is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'profiles' and column_name = 'time_zone') then
+    raise exception 'Run sql/migrations/003_learning_activity.sql first, then this file again (or skip it: the migration already contains these functions).';
+  end if;
+end;
+$$;
+
 -- The student's time zone if PostgreSQL knows it, otherwise UTC.
 create or replace function public.student_time_zone(p_student uuid)
 returns text
