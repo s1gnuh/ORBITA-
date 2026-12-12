@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="ORBITA">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
+  <script src="../js/transitions.js" blocking="render"></script>
   <link rel="stylesheet" href="../css/reset.css">
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
@@ -21,18 +22,18 @@
 <body data-page="home" data-auth="pending">
   <div class="app-shell">
     <header class="app-header">
-      <p class="app-header__title">Orbita</p>
+      <p class="app-header__brand"><img src="/assets/icons/icon-192.png" alt="" width="28" height="28">Orbita</p>
       <a class="app-header__action app-header__action--text" id="admin-entry" href="admin.html"
          aria-label="Administration" hidden>Admin</a>
     </header>
 
     <main class="app-main">
       <div class="page-intro">
-        <span class="page-intro__eyebrow">Your orbit</span>
+        <span class="page-intro__eyebrow" id="today">Your orbit</span>
         <h1 class="page-intro__title" id="greeting">Hello</h1>
       </div>
 
-      <div id="dashboard">
+      <div id="dashboard" data-enter>
         <div class="skeleton skeleton--card"></div>
       </div>
     </main>

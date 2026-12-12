@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="ORBITA">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="mobile-web-app-capable" content="yes">
+  <script src="../js/transitions.js" blocking="render"></script>
   <link rel="stylesheet" href="../css/reset.css">
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/global.css">
@@ -20,7 +21,7 @@
 </head>
 <body data-page="explore" data-auth="pending">
   <div class="app-shell">
-    <header class="app-header">
+    <header class="app-header app-header--large">
       <p class="app-header__title">Explore</p>
     </header>
 
@@ -36,7 +37,7 @@
       <div class="chip-row section-gap" id="level-filters" role="group" aria-label="Filter by level"></div>
 
       <section class="section">
-        <div class="stack card-grid" id="course-catalogue">
+        <div class="stack card-grid" id="course-catalogue" data-enter>
           <div class="skeleton skeleton--card"></div>
           <div class="skeleton skeleton--card"></div>
         </div>

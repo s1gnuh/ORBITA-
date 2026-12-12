@@ -5,10 +5,10 @@
  * a lesson therefore changes the percentage, which is the honest answer.
  */
 
-import { supabase, describeError } from './supabase.js';
+import { supabase, describeError, coverUrl } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth, isAdmin } from './auth.js';
-import { renderNav } from './navigation.js';
+import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, formatDate, percent } from './utils.js';
 import { endOfToday } from './srs.js';
 
@@ -112,50 +112,90 @@ export function levelChip(code) {
   return el('span', { className: 'level-chip', text: code, attrs: { 'data-level': code } });
 }
 
+/* The course's cover image, or cover art in its level's colour when it has
+ * none. */
+export function courseCover(course, className) {
+  const code = course.levels?.code ?? '';
+  if (course.cover_path) {
+    return el('img', {
+      className,
+      attrs: { src: coverUrl(course.cover_path), alt: '', loading: 'lazy', decoding: 'async' },
+    });
+  }
+  return el('div', {
+    className: `${className} cover-art`,
+    attrs: { 'aria-hidden': 'true', 'data-level': code },
+    text: code,
+  });
+}
+
 function courseProgressCard(course, progress) {
   const { done, total, pct, next } = summarise(course.lessons, progress);
   const target = next ?? course.lessons[0];
   const finished = total > 0 && done === total;
 
   return el('article', {
-    className: 'card stack stack--tight',
+    className: 'card course-tile',
     children: [
-      el('div', {
-        className: 'card__top',
-        children: [
-          course.levels ? levelChip(course.levels.code) : null,
-          finished ? el('span', { className: 'badge badge--success', text: 'Completed' }) : null,
-        ],
-      }),
       el('a', {
-        className: 'card__title card__title--link',
-        text: course.title,
+        className: 'course-tile__head',
         attrs: { href: `${ROUTES.course}?id=${course.id}` },
+        children: [
+          courseCover(course, 'cover-art--thumb'),
+          el('span', {
+            className: 'course-tile__body',
+            children: [
+              el('span', {
+                className: 'card__top',
+                children: [
+                  /* Cover art already shows the level. */
+                  course.levels && course.cover_path ? levelChip(course.levels.code) : null,
+                  finished ? el('span', { className: 'badge badge--success', text: 'Completed' }) : null,
+                ],
+              }),
+              el('span', { className: 'course-tile__title', text: course.title }),
+            ],
+          }),
+        ],
       }),
       progressBar(pct, `${course.title} progress`),
       el('div', {
-        className: 'progress-meta',
+        className: 'course-tile__foot',
         children: [
-          el('span', { text: total ? `${done} of ${total} lessons` : 'No lessons published yet' }),
-          el('span', { text: `${pct}%` }),
+          el('div', {
+            className: 'progress-meta',
+            children: [
+              el('span', { text: total ? `${done} of ${total} lessons` : 'No lessons published yet' }),
+              el('span', { text: `${pct}%` }),
+            ],
+          }),
+          target
+            ? el('a', {
+                className: `btn ${finished ? 'btn--secondary' : 'btn--primary'} btn--sm`,
+                text: finished ? 'Review' : done ? 'Continue' : 'Start',
+                attrs: { href: `${ROUTES.lesson}?id=${target.id}` },
+              })
+            : null,
         ],
       }),
-      target
-        ? el('a', {
-            className: `btn ${finished ? 'btn--secondary' : 'btn--primary'} btn--sm card__action`,
-            text: finished ? 'Review' : done ? 'Continue' : 'Start',
-            attrs: { href: `${ROUTES.lesson}?id=${target.id}` },
-          })
-        : null,
     ],
   });
 }
 
-function lessonLink(lessonId, title, sub, badge) {
+function rowIcon(name, modifier) {
+  return el('span', { className: `row__icon${modifier ? ` row__icon--${modifier}` : ''}`, children: [icon(name)] });
+}
+
+function list(children) {
+  return el('div', { className: 'list', children });
+}
+
+function lessonLink(lessonId, title, sub, badge, iconName = 'learning') {
   return el('a', {
     className: 'row row--interactive',
     attrs: { href: `${ROUTES.lesson}?id=${lessonId}` },
     children: [
+      iconName === 'check' ? rowIcon('check', 'done') : rowIcon(iconName),
       el('div', {
         className: 'row__body',
         children: [el('p', { className: 'row__title', text: title }), sub ? el('p', { className: 'row__sub', text: sub }) : null],
@@ -210,7 +250,10 @@ export async function initDashboard() {
   renderNav();
 
   const name = profile.full_name?.split(' ')[0] || 'there';
-  qs('#greeting').textContent = `Hello, ${name}`;
+  const hour = new Date().getHours();
+  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  qs('#greeting').textContent = `${part}, ${name}`;
+  qs('#today').textContent = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   qs('#admin-entry').hidden = !isAdmin(profile);
 
   const host = qs('#dashboard');
@@ -272,17 +315,17 @@ export async function initDashboard() {
       host.append(
         section(
           'Recently opened',
-          el('div', {
-            className: 'stack stack--tight',
-            children: recentRows.map((row) =>
+          list(
+            recentRows.map((row) =>
               lessonLink(
                 row.lesson_id,
                 row.lessons.title,
                 `${row.lessons.course_modules?.courses?.title ?? ''} · ${formatDate(row.last_viewed_at)}`,
-                row.status === 'completed' ? el('span', { className: 'badge badge--success', text: 'Done' }) : null,
+                null,
+                row.status === 'completed' ? 'check' : 'learning',
               ),
             ),
-          }),
+          ),
         ),
       );
     }
@@ -300,12 +343,11 @@ export async function initDashboard() {
       section(
         `Completed lessons · ${completed.length}`,
         latestCompleted.length
-          ? el('div', {
-              className: 'stack stack--tight',
-              children: latestCompleted.map((row) =>
-                lessonLink(row.lesson_id, lessonTitles.get(row.lesson_id), `Completed ${formatDate(row.completed_at)}`),
+          ? list(
+              latestCompleted.map((row) =>
+                lessonLink(row.lesson_id, lessonTitles.get(row.lesson_id), `Completed ${formatDate(row.completed_at)}`, null, 'check'),
               ),
-            })
+            )
           : el('p', { className: 'text-muted text-sm', text: 'Mark a lesson complete when you finish it and it will show here.' }),
       ),
     );
@@ -314,7 +356,7 @@ export async function initDashboard() {
       section(
         'Latest results',
         attempts.data.length
-          ? el('div', { className: 'stack stack--tight', children: attempts.data.map(resultRow) })
+          ? list(attempts.data.map(resultRow))
           : el('p', { className: 'text-muted text-sm', text: 'Exercise and test scores will appear here.' }),
       ),
     );
@@ -327,12 +369,17 @@ export async function initDashboard() {
 function continueBlock(lessonId, lessonTitle, courseTitle) {
   return el('a', {
     className: 'continue-card section',
-    attrs: { href: `${ROUTES.lesson}?id=${lessonId}` },
+    attrs: { href: `${ROUTES.lesson}?id=${lessonId}`, 'aria-label': `Continue learning: ${lessonTitle}` },
     children: [
-      el('span', { className: 'continue-card__eyebrow', text: 'Continue learning' }),
-      el('span', { className: 'continue-card__title', text: lessonTitle }),
-      courseTitle ? el('span', { className: 'continue-card__sub', text: courseTitle }) : null,
-      el('span', { className: 'continue-card__cta', text: 'Open lesson →' }),
+      el('span', {
+        className: 'continue-card__text',
+        children: [
+          el('span', { className: 'continue-card__eyebrow', text: 'Continue learning' }),
+          el('span', { className: 'continue-card__title', text: lessonTitle }),
+          courseTitle ? el('span', { className: 'continue-card__sub', text: courseTitle }) : null,
+        ],
+      }),
+      el('span', { className: 'continue-card__play', children: [icon('play')] }),
     ],
   });
 }
@@ -389,10 +436,11 @@ export async function initMyLearning() {
     host.append(
       section(
         'Vocabulary',
-        el('a', {
+        list([el('a', {
           className: 'row row--interactive',
           attrs: { href: ROUTES.vocabulary },
           children: [
+            rowIcon('cards'),
             el('div', {
               className: 'row__body',
               children: [
@@ -407,7 +455,7 @@ export async function initMyLearning() {
             }),
             el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
           ],
-        }),
+        })]),
       ),
     );
 
@@ -416,12 +464,11 @@ export async function initMyLearning() {
       section(
         'Bookmarked lessons',
         saved.length
-          ? el('div', {
-              className: 'stack stack--tight',
-              children: saved.map((row) =>
-                lessonLink(row.lesson_id, row.lessons.title, row.lessons.course_modules?.courses?.title),
+          ? list(
+              saved.map((row) =>
+                lessonLink(row.lesson_id, row.lessons.title, row.lessons.course_modules?.courses?.title, null, 'bookmark'),
               ),
-            })
+            )
           : el('p', { className: 'text-muted text-sm', text: 'Bookmark a lesson to keep it here.' }),
       ),
     );

@@ -1,11 +1,11 @@
 /* ORBITA — course catalogue and course page */
 
-import { supabase, describeError, coverUrl } from './supabase.js';
+import { supabase, describeError } from './supabase.js';
 import { ROUTES, CEFR_LEVELS } from './config.js';
 import { requireAuth } from './auth.js';
-import { renderNav } from './navigation.js';
+import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, setMessage, setBusy, formatDuration, param } from './utils.js';
-import { loadProgress, summarise, progressBar, levelChip } from './progress.js';
+import { loadProgress, summarise, progressBar, levelChip, courseCover } from './progress.js';
 
 /* Module and lesson titles in reading order, via the course_outline function
  * (sql/functions.sql), which works before enrolment. */
@@ -111,32 +111,21 @@ export async function initExplore() {
 }
 
 function catalogueCard(course, isEnrolled) {
-  const cover = course.cover_path
-    ? el('img', {
-        className: 'course-card__cover',
-        attrs: { src: coverUrl(course.cover_path), alt: '', loading: 'lazy', decoding: 'async' },
-      })
-    : el('div', {
-        className: 'course-card__cover course-card__cover--empty',
-        attrs: { 'aria-hidden': 'true' },
-        children: [el('span', { text: course.levels?.code ?? '' })],
-      });
-
   return el('a', {
     className: 'card card--interactive course-card',
     attrs: { href: `${ROUTES.course}?id=${course.id}` },
     children: [
-      cover,
+      courseCover(course, 'course-card__cover'),
+      el('div', {
+        className: 'course-card__overlay',
+        children: [
+          course.levels && course.cover_path ? levelChip(course.levels.code) : el('span'),
+          isEnrolled ? el('span', { className: 'badge badge--success', text: 'Enrolled' }) : null,
+        ],
+      }),
       el('div', {
         className: 'course-card__body',
         children: [
-          el('div', {
-            className: 'card__top',
-            children: [
-              course.levels ? levelChip(course.levels.code) : null,
-              isEnrolled ? el('span', { className: 'badge badge--success', text: 'Enrolled' }) : null,
-            ],
-          }),
           el('h3', { className: 'card__title', text: course.title }),
           course.description ? el('p', { className: 'course-card__desc', text: course.description }) : null,
           course.estimated_minutes
@@ -211,9 +200,7 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
 
   clear(host);
 
-  if (course.cover_path) {
-    host.append(el('img', { className: 'course-hero', attrs: { src: coverUrl(course.cover_path), alt: '' } }));
-  }
+  host.append(courseCover(course, 'course-hero'));
 
   host.append(
     el('div', {
@@ -322,8 +309,9 @@ function outlineModule(module, index, enrolled, progress) {
   const items = module.lessons.map((lesson, lessonIndex) => {
     const status = progress.get(lesson.id)?.status;
     const dot = el('span', {
-      className: `status-dot${status === 'completed' ? ' status-dot--done' : status ? ' status-dot--open' : ''}`,
+      className: `step${status === 'completed' ? ' step--done' : status ? ' step--open' : ''}`,
       attrs: { 'aria-hidden': 'true' },
+      children: [status === 'completed' ? icon('check') : document.createTextNode(String(lessonIndex + 1))],
     });
     const label = status === 'completed' ? 'Completed' : status ? 'In progress' : null;
     const body = el('span', {
@@ -352,7 +340,7 @@ function outlineModule(module, index, enrolled, progress) {
       el('p', { className: 'module__eyebrow', text: `Module ${index + 1}` }),
       el('h3', { className: 'outline__title', text: module.title }),
       items.length
-        ? el('ol', { className: 'outline__lessons', attrs: { role: 'list' }, children: items })
+        ? el('ol', { className: 'list', attrs: { role: 'list' }, children: items })
         : el('p', { className: 'text-subtle text-sm', text: 'Lessons coming soon.' }),
     ],
   });

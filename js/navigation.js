@@ -28,6 +28,12 @@ const ICONS = {
   ],
   courses: ['M4 7.5h16V20H4V7.5Z', 'M6.5 4h11', 'M9 12h6', 'M9 15.5h4'],
   levels: ['M4 20h16', 'M6.5 20v-4', 'M11 20v-8', 'M15.5 20V8', 'M20 20V4.5'],
+  bookmark: ['M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1Z'],
+  check: ['M5 12.5l4.2 4.2L19 7'],
+  play: ['M8 5.5v13l10.5-6.5L8 5.5Z'],
+  chevron: ['M9.5 5.5 16 12l-6.5 6.5'],
+  pencil: ['M4.5 19.5h4l10-10a2.8 2.8 0 0 0-4-4l-10 10v4Z', 'M13 7l4 4'],
+  cards: ['M7 7.5h11a1.5 1.5 0 0 1 1.5 1.5v9.5A1.5 1.5 0 0 1 18 20H7a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 7 7.5Z', 'M8.5 4h10A2.5 2.5 0 0 1 21 6.5V15'],
 };
 
 const STUDENT_NAV = [
@@ -47,12 +53,14 @@ const ADMIN_NAV = [
   { key: 'admin-students', label: 'Students', href: '#students', icon: 'students' },
 ];
 
-function icon(name) {
+/* Line icon from the set above, drawn with currentColor. */
+export function icon(name, className) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
+  if (className) svg.setAttribute('class', className);
   for (const d of ICONS[name] ?? []) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
@@ -69,7 +77,7 @@ function navItem({ key, label, href, icon: iconName }, activeKey) {
       'data-key': key,
       ...(key === activeKey ? { 'aria-current': 'page' } : {}),
     },
-    children: [icon(iconName), el('span', { text: label })],
+    children: [el('span', { className: 'bottom-nav__icon', children: [icon(iconName)] }), el('span', { text: label })],
   });
 }
 

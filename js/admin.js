@@ -87,6 +87,8 @@ async function route({ refresh = false } = {}) {
   const host = qs('#admin-view');
   const ctx = { host, stale: () => id !== renderId };
 
+  /* A new view rises in; a refresh after an edit swaps in place. */
+  host.toggleAttribute('data-enter', !refresh);
   if (!refresh) {
     clear(host);
     host.append(el('div', { className: 'stack', children: skeletonList(2) }));

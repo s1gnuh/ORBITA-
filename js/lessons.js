@@ -8,6 +8,7 @@
 import { supabase, describeError, openSigned } from './supabase.js';
 import { ROUTES, BUCKETS } from './config.js';
 import { requireAuth } from './auth.js';
+import { icon } from './navigation.js';
 import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param } from './utils.js';
 import { recordLessonView, setLessonComplete, levelChip } from './progress.js';
 import { loadOutline, flattenLessons } from './courses.js';
@@ -351,7 +352,7 @@ function exercisesSection(exercises, best) {
     children: [
       sectionTitle('Practice'),
       el('div', {
-        className: 'stack stack--tight',
+        className: 'list',
         children: exercises.map((exercise) => {
           const result = best.get(exercise.id);
           const sub = [
@@ -363,6 +364,10 @@ function exercisesSection(exercises, best) {
             className: 'row row--interactive',
             attrs: { href: `${ROUTES.exercise}?id=${exercise.id}` },
             children: [
+              el('span', {
+                className: `row__icon${result?.passed ? ' row__icon--done' : ''}`,
+                children: [icon(result?.passed ? 'check' : 'pencil')],
+              }),
               el('div', {
                 className: 'row__body',
                 children: [el('p', { className: 'row__title', text: exercise.title }), el('p', { className: 'row__sub', text: sub })],
@@ -384,14 +389,20 @@ function exercisesSection(exercises, best) {
 
 /* --- Student controls --------------------------------------------------- */
 
+/* A header action, as in a reader app: the bookmark sits top right and
+ * fills in when the lesson is saved. Errors still show in the page. */
 function bookmarkToggle(studentId, lessonId, initiallySaved) {
   let saved = initiallySaved;
-  const button = el('button', { className: 'btn btn--secondary btn--sm', attrs: { type: 'button' } });
-  const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
+  const button = el('button', {
+    className: 'app-header__action app-header__action--end bookmark-btn',
+    attrs: { type: 'button', 'aria-label': 'Bookmark this lesson' },
+    children: [icon('bookmark', 'app-header__icon')],
+  });
+  const message = el('p', { className: 'alert section', attrs: { hidden: true, role: 'status' } });
 
   const paint = () => {
-    button.textContent = saved ? 'Bookmarked' : 'Bookmark';
     button.setAttribute('aria-pressed', String(saved));
+    button.title = saved ? 'Bookmarked' : 'Bookmark';
   };
   paint();
 
@@ -410,7 +421,9 @@ function bookmarkToggle(studentId, lessonId, initiallySaved) {
     paint();
   });
 
-  return el('div', { className: 'lesson-tools section', children: [button, message] });
+  qs('.bookmark-btn')?.remove();
+  qs('.app-header')?.append(button);
+  return message;
 }
 
 function completeSection(studentId, lessonId, initiallyDone) {

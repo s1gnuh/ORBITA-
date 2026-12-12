@@ -21,9 +21,13 @@ body {
   overflow-wrap: break-word;
 }
 
-/* The shell is painted only once auth has resolved, so a protected page never
- * flashes its content to a signed-out visitor. js/auth.js clears this. */
-body[data-auth="pending"] .app-shell,
+/* Student pages paint their shell straight away: it holds only skeletons
+ * until data arrives, and RLS is what protects the data. Painting early lets
+ * the page transition animate into the real layout instead of a blank page.
+ * Administration and the sign-in screens stay hidden until auth resolves, so
+ * nobody sees a screen they are about to be redirected away from.
+ * js/auth.js clears data-auth. */
+body[data-page="admin"][data-auth="pending"] .app-shell,
 body[data-auth="pending"] .auth {
   visibility: hidden;
 }
@@ -82,7 +86,14 @@ small {
   padding: var(--space-2) var(--gutter);
   padding-top: max(var(--space-2), env(safe-area-inset-top));
   background: var(--canvas);
-  border-bottom: 1px solid var(--divider);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
+}
+
+/* The hairline appears only once content scrolls under the header. */
+body[data-scrolled] .app-header {
+  border-bottom-color: var(--divider);
+  box-shadow: var(--shadow-header);
 }
 
 .app-header__title {
@@ -94,6 +105,38 @@ small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: opacity var(--duration) var(--ease), transform var(--duration) var(--ease);
+}
+
+/* Section pages carry a large title in the page itself; the small header
+ * title fades in only when that large title has scrolled away. */
+.app-header--large .app-header__title {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+body[data-scrolled] .app-header--large .app-header__title {
+  opacity: 1;
+  transform: none;
+}
+
+/* Home header: the mark and wordmark instead of a title. */
+.app-header__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.app-header__brand img {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
 }
 
 .app-header__action {
@@ -147,13 +190,25 @@ small {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 4px;
   min-height: var(--nav-height);
-  padding: var(--space-2) var(--space-1);
+  padding: var(--space-2) var(--space-1) var(--space-1);
   color: var(--ink-subtle);
-  font-size: var(--text-xs);
+  font-size: 0.6875rem;
   font-weight: var(--weight-medium);
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
   transition: color var(--duration-fast) var(--ease);
+}
+
+/* The active section sits on a soft pill, as on Android. */
+.bottom-nav__icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 1.875rem;
+  border-radius: var(--radius-pill);
+  transition: background-color var(--duration) var(--ease), transform var(--duration-fast) var(--ease);
 }
 
 .bottom-nav__item svg {
@@ -164,12 +219,21 @@ small {
   fill: none;
 }
 
-.bottom-nav__item:active {
-  background: var(--canvas-sunken);
+.bottom-nav__item:active .bottom-nav__icon {
+  transform: scale(0.92);
 }
 
 .bottom-nav__item[aria-current="page"] {
-  color: var(--accent);
+  color: var(--accent-active);
+  font-weight: var(--weight-semibold);
+}
+
+.bottom-nav__item[aria-current="page"] .bottom-nav__icon {
+  background: var(--accent-soft);
+}
+
+.bottom-nav__item[aria-current="page"] svg {
+  stroke-width: 1.9;
 }
 
 /* --- Page furniture ----------------------------------------------------- */
@@ -189,7 +253,8 @@ small {
 }
 
 .page-intro__title {
-  font-size: var(--text-2xl);
+  font-size: var(--text-3xl);
+  line-height: 1.15;
 }
 
 .page-intro__lead {
@@ -277,3 +342,88 @@ small {
 .text-sm { font-size: var(--text-sm); }
 .text-center { text-align: center; }
 .full-width { width: 100%; }
+
+/* --- Motion -------------------------------------------------------------
+ * Page changes use cross-document View Transitions: the header and nav hold
+ * still while the content slides in, backwards when going back, and section
+ * tabs simply cross-fade. js/transitions.js labels the direction. Browsers
+ * without support get a short fade-up on the page content instead. Content
+ * that arrives after a query rises into place, one block after another.
+ */
+
+@view-transition {
+  navigation: auto;
+}
+
+.app-header { view-transition-name: app-header; }
+.bottom-nav { view-transition-name: app-nav; }
+
+::view-transition-group(app-nav),
+::view-transition-group(app-header) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(app-nav),
+::view-transition-new(app-nav) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  animation: vt-out 180ms var(--ease) both;
+}
+
+::view-transition-new(root) {
+  animation: vt-in var(--duration-slow) var(--ease-out) both;
+}
+
+html:active-view-transition-type(back)::view-transition-old(root) {
+  animation-name: vt-out-back;
+}
+
+html:active-view-transition-type(back)::view-transition-new(root) {
+  animation-name: vt-in-back;
+}
+
+html:active-view-transition-type(tab)::view-transition-old(root) {
+  animation: vt-fade-out 140ms var(--ease) both;
+}
+
+html:active-view-transition-type(tab)::view-transition-new(root) {
+  animation: vt-fade-in 200ms var(--ease-out) both;
+}
+
+@keyframes vt-out { to { opacity: 0; transform: translateX(-6%); } }
+@keyframes vt-in { from { opacity: 0; transform: translateX(8%); } }
+@keyframes vt-out-back { to { opacity: 0; transform: translateX(6%); } }
+@keyframes vt-in-back { from { opacity: 0; transform: translateX(-8%); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-distance));
+  }
+}
+
+@supports not (view-transition-name: none) {
+  .app-main { animation: enter var(--duration-slow) var(--ease-out) both; }
+}
+
+/* Hosts marked data-enter animate whatever is rendered into them. */
+[data-enter] > * {
+  animation: enter var(--duration-slow) var(--ease-out) both;
+}
+
+[data-enter] > :nth-child(2) { animation-delay: 40ms; }
+[data-enter] > :nth-child(3) { animation-delay: 80ms; }
+[data-enter] > :nth-child(4) { animation-delay: 120ms; }
+[data-enter] > :nth-child(5) { animation-delay: 160ms; }
+[data-enter] > :nth-child(n + 6) { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  [data-enter] > *,
+  .app-main { animation: none; }
+}

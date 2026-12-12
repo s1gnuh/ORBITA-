@@ -157,7 +157,7 @@ async function showIntro(exerciseId) {
         children: [
           el('h2', { className: 'section__title section__title--spaced', text: 'Your attempts' }),
           el('div', {
-            className: 'stack stack--tight',
+            className: 'list',
             children: overview.attempts.map((attempt) =>
               el('a', {
                 className: 'row row--interactive',
@@ -394,6 +394,34 @@ function questionCard(question, index, value, update) {
 
 /* --- Review ------------------------------------------------------------- */
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const RING_RADIUS = 52;
+
+/* The percentage inside a ring whose arc is the share of marks earned. */
+function scoreRing(pct) {
+  const length = 2 * Math.PI * RING_RADIUS;
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 120');
+  svg.setAttribute('aria-hidden', 'true');
+  const circle = (className) => {
+    const c = document.createElementNS(SVG_NS, 'circle');
+    c.setAttribute('class', className);
+    c.setAttribute('cx', '60');
+    c.setAttribute('cy', '60');
+    c.setAttribute('r', String(RING_RADIUS));
+    return c;
+  };
+  const arc = circle('score-ring__arc');
+  arc.setAttribute('stroke-dasharray', String(length));
+  arc.setAttribute('stroke-dashoffset', String(length * (1 - Math.min(100, Math.max(0, pct)) / 100)));
+  if (pct <= 0) arc.setAttribute('visibility', 'hidden');
+  svg.append(circle('score-ring__track'), arc);
+  return el('div', {
+    className: 'score-ring',
+    children: [svg, el('p', { className: 'result__score', text: `${pct}%` })],
+  });
+}
+
 async function showReview(attemptId) {
   const review = await rpc('attempt_review', { p_attempt_id: attemptId });
   forgetAnswers(attemptId);
@@ -412,7 +440,7 @@ function renderReview(review) {
       className: `result section${attempt.passed ? ' result--passed' : ''}`,
       children: [
         el('p', { className: 'result__eyebrow', text: `${kindLabel(exercise.kind)} result` }),
-        el('p', { className: 'result__score', text: `${pct}%` }),
+        scoreRing(pct),
         el('p', {
           className: 'result__detail',
           text: `${points(attempt.score)} of ${points(attempt.max_score)} points · pass mark ${exercise.passing_score}%`,

@@ -277,9 +277,15 @@ _Last updated: 2026-12-12_
 - **Phase:** 1 done and verified. 2–5 code-complete and committed; none of
   them has been exercised in a real browser yet. The user asked for one test
   pass at the end (see §13), so that pass is the next step.
-- **Before testing:** `sql/functions.sql` has been run (user, 2026-12-12).
-  `sql/migrations/001_flashcard_scheduling.sql` must also be run, or the
-  flashcard pages fail with "column … does not exist".
+- **Before testing:** `sql/functions.sql` and
+  `sql/migrations/001_flashcard_scheduling.sql` have both been run (user,
+  2026-12-12).
+- **UI polish pass (2026-12-12, user request):** cross-document page
+  transitions, grouped lists, level-coloured cover art, numbered course
+  outline, header bookmark, tinted flashcard rating buttons, exercise score
+  ring, scroll-aware header, press feedback. Mobile first; checked in
+  headless Edge screenshots at 390×844 and 1280×820 against the mocked
+  Supabase.
 - **Browser test checklist** (admin account plus one student account):
   1. Admin: create a course with cover, two modules, three lessons; publish
      the course and two lessons; add text, an image, a PDF, an MP3 with
@@ -290,7 +296,7 @@ _Last updated: 2026-12-12_
   2. Student: Explore filter chips; open the course (outline visible, lessons
      not clickable); enrol (lands on lesson 1).
   3. Lesson: image, audio, PDF and transcript open; pronunciation plays;
-     bookmark toggles; mark complete; Next/Previous; the draft lesson never
+     the bookmark icon (top right) fills in and out; mark complete; Next/Previous; the draft lesson never
      appears.
   4. Flashcards from the lesson, the course page and My Learning: deck shows
      New / Learning / To review; Study now; Show answer (or Space); the four
@@ -309,13 +315,17 @@ _Last updated: 2026-12-12_
      the offline banner and `offline.html` for an uncached page; deploying a
      change shows "A new version of ORBITA is ready".
   9. DevTools console is free of CSP violations on every page.
+  10. Transitions: in Chrome/Edge 126+ or Safari 18.2+, tapping between the
+      four tabs cross-fades, opening a course or lesson slides forward, Back
+      slides back; header and nav stay put. Other browsers get a short
+      fade-up. With "reduce motion" on, nothing moves.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
 - **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
-  `js/config.js`. schema, policies and seed applied; first admin promoted.
-  `functions.sql` written this session, not yet applied.
+  `js/config.js`. schema, policies, seed, `functions.sql` and migration 001
+  applied; first admin promoted.
 - **Vercel:** `https://orbita-five-ecru.vercel.app`, auto-deploys from
   `main`. `.vercelignore` keeps `sql/`, `tools/`, `design-reference/` and
   the project docs out. Supabase Auth Site URL / Redirect URLs must point at
@@ -451,6 +461,23 @@ _Last updated: 2026-12-12_
 - **2026-12-12** — The project is released under the MIT License
   (`LICENSE`, copyright holder: the GitHub account `s1gnuh`). The vendored
   supabase-js keeps its own MIT notice.
+
+- **2026-12-12** — Page transitions use the browser's cross-document View
+  Transitions (`@view-transition { navigation: auto }`) instead of turning
+  the MPA into a SPA. `js/transitions.js` is a tiny classic script loaded
+  with `blocking="render"` in every page's head; on `pagereveal` it tags
+  the transition as tab, forward or back so the CSS picks the animation.
+  Header and nav carry `view-transition-name` so they do not move.
+  _Why:_ smooth native-app feel with no router, no framework and no change
+  to the CSP; unsupported browsers simply get a fade-up of the main column,
+  and `prefers-reduced-motion` turns all motion off.
+
+- **2026-12-12** — Visual polish within the brand rules: softer warm
+  shadows (`--shadow-*` tokens), 48 px controls, grouped lists instead of
+  separate bordered rows, cover art drawn in the level's colour (with the
+  orbit mark) for courses without a cover image, lesson bookmark moved to
+  a header icon. Every new colour, shadow and radius is a token in
+  `variables.css`; still no gradients, glass or neon.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

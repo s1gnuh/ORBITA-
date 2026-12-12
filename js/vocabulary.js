@@ -158,7 +158,7 @@ function showOverview() {
     : null;
 
   const list = el('ul', {
-    className: 'stack stack--tight plain-list deck-browse__list',
+    className: 'list list--flush deck-browse__list',
     attrs: { role: 'list' },
     children: deck.map((card) =>
       el('li', {

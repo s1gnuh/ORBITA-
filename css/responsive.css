@@ -104,6 +104,18 @@
     background: var(--accent-soft);
   }
 
+  /* In the sidebar the whole row is the highlight, so the icon drops its
+   * pill. */
+  .bottom-nav__icon,
+  .bottom-nav__item[aria-current="page"] .bottom-nav__icon {
+    width: auto;
+    height: auto;
+    background: none;
+  }
+
+  /* The sidebar carries the wordmark, so the Home header does not repeat it. */
+  .app-header__brand { visibility: hidden; }
+
   .card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -119,7 +131,7 @@
   .net-banner { display: none; }
 
   .app-main { padding: 0; }
-  body { background: #fff; }
+  body { background: var(--surface); }
 }
 
 /* --- Focus pages and wide-screen additions --------------------------------
@@ -128,6 +140,12 @@
  */
 
 @media (min-width: 48rem) {
+  .course-hero {
+    width: 100%;
+    margin: 0 0 var(--space-6);
+    border-radius: var(--radius-xl);
+  }
+
   .stat-row--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chip-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }

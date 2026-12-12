@@ -36,6 +36,16 @@ function initNetworkBanner() {
   sync();
 }
 
+/* --- Scroll state -------------------------------------------------------
+ * body[data-scrolled] lets the header show its hairline and compact title
+ * only once content has moved under it.
+ */
+function initScrollState() {
+  const sync = () => document.body.toggleAttribute('data-scrolled', window.scrollY > 12);
+  window.addEventListener('scroll', sync, { passive: true });
+  sync();
+}
+
 /* --- Router ------------------------------------------------------------- */
 
 const PAGES = {
@@ -54,6 +64,7 @@ const PAGES = {
 
 async function boot() {
   initNetworkBanner();
+  initScrollState();
   initBackButton();
   registerServiceWorker();
 

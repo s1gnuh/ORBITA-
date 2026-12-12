@@ -13,7 +13,7 @@
  * asks it to take over (js/pwa.js), so nobody is reloaded mid-exercise.
  */
 
-const VERSION = 'orbita-v2';
+const VERSION = 'orbita-v3';
 
 const PRECACHE = [
   '/',
@@ -52,6 +52,7 @@ const PRECACHE = [
   '/js/lessons.js',
   '/js/vocabulary.js',
   '/js/srs.js',
+  '/js/transitions.js',
   '/js/exercises.js',
   '/js/profile.js',
   '/js/admin.js',

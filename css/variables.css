@@ -68,6 +68,11 @@
   --level-c1: #254a71;
   --level-c2: #1b3755;
 
+  /* Marks drawn on a level-coloured cover. */
+  --cover-ink: rgba(255, 255, 255, 0.92);
+  --cover-ring: rgba(255, 255, 255, 0.28);
+  --cover-dot: rgba(255, 255, 255, 0.55);
+
   /* --- Type --------------------------------------------------------------
    * Serif headings give the warm, editorial, human feel. System sans for UI and
    * body keeps it fast and avoids a webfont round-trip on a phone.
@@ -117,16 +122,23 @@
   /* --- Radius ------------------------------------------------------------ */
   --radius-sm: 6px;
   --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-control: 12px; /* buttons and inputs */
+  --radius-thumb: 14px;   /* square thumbnails */
+  --radius-lg: 16px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
   /* --- Elevation ---------------------------------------------------------
-   * Two steps only, warm-tinted. Shadows separate layers; they are not decoration.
+   * Three steps, warm-tinted and soft. Shadows separate layers; they are not
+   * decoration.
    */
-  --shadow-sm: 0 1px 2px rgba(28, 26, 23, 0.05);
-  --shadow-md: 0 2px 8px rgba(28, 26, 23, 0.07);
-  --shadow-nav: 0 -1px 0 var(--border);
+  --shadow-sm: 0 1px 2px rgba(28, 26, 23, 0.04), 0 1px 3px rgba(28, 26, 23, 0.04);
+  --shadow-md: 0 2px 4px rgba(28, 26, 23, 0.04), 0 6px 16px -4px rgba(28, 26, 23, 0.10);
+  --shadow-lg: 0 4px 8px rgba(28, 26, 23, 0.04), 0 16px 36px -10px rgba(28, 26, 23, 0.18);
+  --shadow-primary: 0 1px 2px rgba(29, 60, 91, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-chip: 0 1px 4px rgba(28, 26, 23, 0.18);
+  --shadow-header: 0 6px 16px -14px rgba(28, 26, 23, 0.35);
+  --shadow-nav: 0 -1px 0 var(--divider), 0 -6px 20px -12px rgba(28, 26, 23, 0.12);
 
   /* --- Layout ------------------------------------------------------------ */
   --content-max: 40rem;    /* reading measure */
@@ -134,6 +146,7 @@
   --nav-height: 3.5rem;    /* bottom nav, excluding safe area */
   --header-height: 3.25rem;
   --tap-target: 2.75rem;   /* 44px floor */
+  --control-height: 3rem;  /* primary buttons and inputs: 48px */
   --gutter: var(--space-4);
 
   /* --- Motion ------------------------------------------------------------
@@ -141,7 +154,11 @@
    */
   --duration-fast: 90ms;
   --duration: 150ms;
+  --duration-slow: 280ms;
   --ease: cubic-bezier(0.32, 0.72, 0.3, 1);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --press-scale: 0.98;      /* tap feedback on cards and buttons */
+  --enter-distance: 10px;   /* how far content rises as it appears */
 
   --focus-ring: 0 0 0 3px var(--accent-border);
 
@@ -158,5 +175,8 @@
   :root {
     --duration-fast: 0ms;
     --duration: 0ms;
+    --duration-slow: 0ms;
+    --press-scale: 1;
+    --enter-distance: 0px;
   }
 }
