@@ -160,15 +160,26 @@ create table if not exists public.vocabulary (
   updated_at     timestamptz not null default now()
 );
 
--- Required by the Learned / Unlearned flashcard behaviour. Not in the spec's
--- table list, but that feature has nowhere else to store state.
+-- One row per word a student has started studying: the spaced-repetition
+-- schedule for that flashcard (js/srs.js). Not in the spec's table list, but
+-- the flashcard feature has nowhere else to store state. A word with no row is
+-- a new card. is_learned is true once the card has graduated to review.
 create table if not exists public.vocabulary_progress (
-  id            uuid primary key default gen_random_uuid(),
-  student_id    uuid not null references public.profiles (id) on delete cascade,
-  vocabulary_id uuid not null references public.vocabulary (id) on delete cascade,
-  is_learned    boolean not null default false,
-  created_at    timestamptz not null default now(),
-  updated_at    timestamptz not null default now(),
+  id               uuid primary key default gen_random_uuid(),
+  student_id       uuid not null references public.profiles (id) on delete cascade,
+  vocabulary_id    uuid not null references public.vocabulary (id) on delete cascade,
+  is_learned       boolean not null default false,
+  state            text not null default 'new'
+                     check (state in ('new', 'learning', 'review', 'relearning')),
+  step             smallint not null default 0 check (step >= 0),
+  ease             numeric(4, 2) not null default 2.50 check (ease >= 1.30),
+  interval_days    integer not null default 0 check (interval_days >= 0),
+  due_at           timestamptz,
+  reps             integer not null default 0 check (reps >= 0),
+  lapses           integer not null default 0 check (lapses >= 0),
+  last_reviewed_at timestamptz,
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
   unique (student_id, vocabulary_id)
 );
 
@@ -332,6 +343,7 @@ create index if not exists idx_attachments_lesson           on public.lesson_att
 create index if not exists idx_vocabulary_lesson            on public.vocabulary (lesson_id, sort_order);
 create index if not exists idx_vocabulary_level             on public.vocabulary (level_id);
 create index if not exists idx_vocab_progress_student       on public.vocabulary_progress (student_id, is_learned);
+create index if not exists idx_vocab_progress_due           on public.vocabulary_progress (student_id, due_at);
 create index if not exists idx_grammar_lesson               on public.grammar_topics (lesson_id, sort_order);
 create index if not exists idx_grammar_level                on public.grammar_topics (level_id);
 create index if not exists idx_exercises_lesson             on public.exercises (lesson_id, sort_order);

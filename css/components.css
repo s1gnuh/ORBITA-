@@ -1156,16 +1156,78 @@ span.row__sub { display: block; }
   font-weight: var(--weight-medium);
 }
 
-/* --- Flashcards --------------------------------------------------------- */
+/* --- Flashcards ----------------------------------------------------------
+ * Anki's three queues keep Anki's colours, mapped onto our tokens: new is
+ * the accent, learning is danger, review is success.
+ */
 
-.flash-summary { margin-bottom: var(--space-4); }
+.deck-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
 
-.flash-stage {
+.deck-count {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
+
+.deck-count__value {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  line-height: 1;
+}
+
+.deck-count__label {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.deck-count--new .deck-count__value { color: var(--accent); }
+.deck-count--learning .deck-count__value { color: var(--danger); }
+.deck-count--review .deck-count__value { color: var(--success); }
+
+.deck-browse summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  margin: calc(var(--space-2) * -1) 0;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.deck-browse__list { margin-top: var(--space-3); }
+
+.study-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.study-bar__counts {
+  display: flex;
+  gap: var(--space-3);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-count { padding-bottom: 2px; border-bottom: 2px solid transparent; }
+.study-count--new { color: var(--accent); }
+.study-count--learning { color: var(--danger); }
+.study-count--review { color: var(--success); }
+.study-count.is-current { border-bottom-color: currentColor; }
 
 .flashcard {
   display: flex;
@@ -1178,8 +1240,6 @@ span.row__sub { display: block; }
   box-shadow: var(--shadow-md);
 }
 
-.flashcard--learned { border-color: var(--success-border); }
-
 .flashcard__top {
   display: flex;
   align-items: center;
@@ -1189,20 +1249,16 @@ span.row__sub { display: block; }
 
 .flashcard__top > :first-child { flex: 1; }
 
-.flashcard__face {
+.flashcard__front {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 10rem;
-  padding: var(--space-6) var(--space-4);
-  border-radius: var(--radius-lg);
+  min-height: 9rem;
+  padding: var(--space-4) var(--space-2) var(--space-6);
   text-align: center;
-  cursor: pointer;
 }
-
-.flashcard__face:active { background: var(--canvas); }
 
 .flashcard__term {
   font-family: var(--font-display);
@@ -1213,12 +1269,6 @@ span.row__sub { display: block; }
 .flashcard__phonetic {
   color: var(--ink-muted);
   font-family: var(--font-mono);
-}
-
-.flashcard__hint {
-  margin-top: var(--space-2);
-  color: var(--ink-subtle);
-  font-size: var(--text-xs);
 }
 
 .flashcard__back {
@@ -1236,26 +1286,58 @@ span.row__sub { display: block; }
 
 .flashcard__meaning {
   color: var(--accent-active);
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: var(--weight-medium);
 }
 
-.flash-actions {
+.study-actions { margin-top: var(--space-5); }
+
+.rate-buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.flash-nav {
+.rate-buttons[hidden] { display: none; }
+
+.rate {
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-4);
+  gap: 2px;
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
 
-.flash-nav .icon-btn {
-  width: var(--tap-target);
-  height: var(--tap-target);
-  font-size: var(--text-xl);
+.rate:active:not(:disabled) { background: var(--canvas-sunken); }
+.rate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.rate__interval {
+  color: var(--ink-subtle);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.rate__label {
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+}
+
+.rate--again .rate__label { color: var(--danger); }
+.rate--hard .rate__label { color: var(--warning); }
+.rate--good .rate__label { color: var(--success); }
+.rate--easy .rate__label { color: var(--accent); }
+
+.study-hint { margin-top: var(--space-4); }
+
+/* Keyboard hints mean nothing on a touch screen. */
+@media (hover: none) {
+  .study-hint { display: none; }
 }
 
 /* --- Exercises ---------------------------------------------------------- */

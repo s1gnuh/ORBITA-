@@ -10,6 +10,7 @@ import { ROUTES } from './config.js';
 import { requireAuth, isAdmin } from './auth.js';
 import { renderNav } from './navigation.js';
 import { qs, el, clear, emptyState, formatDate, percent } from './utils.js';
+import { endOfToday } from './srs.js';
 
 /* --- Data --------------------------------------------------------------- */
 
@@ -344,7 +345,7 @@ export async function initMyLearning() {
 
   const host = qs('#my-learning');
   try {
-    const [courses, progress, bookmarks, vocabulary, learned] = await Promise.all([
+    const [courses, progress, bookmarks, vocabulary, started, due] = await Promise.all([
       loadEnrolledCourses(),
       loadProgress(),
       supabase
@@ -352,11 +353,15 @@ export async function initMyLearning() {
         .select('lesson_id, created_at, lessons(title, course_modules(courses(title)))')
         .order('created_at', { ascending: false }),
       supabase.from('vocabulary').select('id', { count: 'exact', head: true }).not('lesson_id', 'is', null),
-      supabase.from('vocabulary_progress').select('id', { count: 'exact', head: true }).eq('is_learned', true),
+      supabase.from('vocabulary_progress').select('id', { count: 'exact', head: true }).neq('state', 'new'),
+      /* Same rule as the flashcard deck: reviews are due by the day. */
+      supabase
+        .from('vocabulary_progress')
+        .select('id', { count: 'exact', head: true })
+        .neq('state', 'new')
+        .lte('due_at', endOfToday().toISOString()),
     ]);
-    if (bookmarks.error) throw bookmarks.error;
-    if (vocabulary.error) throw vocabulary.error;
-    if (learned.error) throw learned.error;
+    for (const result of [bookmarks, vocabulary, started, due]) if (result.error) throw result.error;
 
     clear(host);
 
@@ -379,6 +384,8 @@ export async function initMyLearning() {
     );
 
     const words = vocabulary.count ?? 0;
+    const fresh = Math.max(0, words - (started.count ?? 0));
+    const dueNow = due.count ?? 0;
     host.append(
       section(
         'Vocabulary',
@@ -392,7 +399,9 @@ export async function initMyLearning() {
                 el('p', { className: 'row__title', text: 'Flashcards' }),
                 el('p', {
                   className: 'row__sub',
-                  text: words ? `${learned.count ?? 0} of ${words} words learned` : 'Words from your lessons will appear here',
+                  text: words
+                    ? `${dueNow} due today · ${fresh} new · ${words} cards in total`
+                    : 'Words from your lessons will appear here',
                 }),
               ],
             }),

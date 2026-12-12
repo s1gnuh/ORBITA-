@@ -1,48 +1,72 @@
-/* ORBITA — vocabulary flashcards
+/* ORBITA — vocabulary flashcards, Anki style
  *
- * Scope comes from the URL: ?lesson=<id> for one lesson, ?course=<id> for a
- * course, nothing for every word the student can see. Learned / still
- * learning is stored per word in vocabulary_progress.
+ * A deck is the set of words in scope: ?lesson=<id>, ?course=<id>, or
+ * nothing for every word the student can see. The deck screen shows what is
+ * due; a study session shows the front, reveals the back, and the student
+ * rates recall (Again / Hard / Good / Easy). js/srs.js turns the rating into
+ * the next due date, stored per word in vocabulary_progress.
  */
 
 import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
-import { qs, el, clear, emptyState, setMessage, param, percent } from './utils.js';
-import { progressBar } from './progress.js';
+import { qs, el, clear, emptyState, setMessage, param, formatDate } from './utils.js';
 import { loadOutline, flattenLessons } from './courses.js';
 import { pronunciationButton } from './lessons.js';
+import {
+  SRS, RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
+} from './srs.js';
 
-const FIELDS = 'id, lesson_id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at';
+const WORD_FIELDS = 'id, lesson_id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at';
+const CARD_FIELDS = 'vocabulary_id, state, step, ease, interval_days, due_at, reps, lapses, last_reviewed_at';
+const STATE_LABELS = { new: 'New', learning: 'Learning', relearning: 'Relearning', review: 'Review' };
+
+let host;
+let studentId;
+let deck = [];
+let newLeft = 0;
+let onKey = null;
 
 export async function initVocabulary() {
   const { session } = await requireAuth();
-
-  const host = qs('#flashcards');
-  const lessonId = param('lesson');
-  const courseId = param('course');
+  host = qs('#flashcards');
+  studentId = session.user.id;
 
   try {
-    const { words, scope } = await loadWords(lessonId, courseId);
+    const { words, scope } = await loadWords(param('lesson'), param('course'));
     qs('#vocab-scope').textContent = scope;
 
     if (!words.length) {
       emptyState(host, {
-        title: 'No words to practise yet',
+        title: 'No words to study yet',
         text: 'Vocabulary appears here once your lessons include it.',
         action: { label: 'My Learning', href: ROUTES.myLearning },
       });
       return;
     }
 
-    const { data, error } = await supabase
-      .from('vocabulary_progress')
-      .select('vocabulary_id, is_learned')
-      .in('vocabulary_id', words.map((word) => word.id));
-    if (error) throw error;
-    const learned = new Set(data.filter((row) => row.is_learned).map((row) => row.vocabulary_id));
+    const [progress, introduced] = await Promise.all([
+      supabase.from('vocabulary_progress').select(CARD_FIELDS).in('vocabulary_id', words.map((w) => w.id)),
+      /* New cards started today, across every deck, so switching decks does
+       * not get round the daily limit. */
+      supabase
+        .from('vocabulary_progress')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', startOfToday().toISOString())
+        .gt('reps', 0),
+    ]);
+    if (progress.error) throw progress.error;
+    if (introduced.error) throw introduced.error;
 
-    runDeck(host, words, learned, session.user.id);
+    const rows = new Map(progress.data.map((row) => [row.vocabulary_id, row]));
+    deck = words.map((word) => {
+      const row = rows.get(word.id);
+      const card = row && row.state !== 'new' ? { ...newCard(), ...row, ease: Number(row.ease) } : newCard();
+      return { ...card, id: word.id, word };
+    });
+    newLeft = Math.max(0, SRS.newPerDay - (introduced.count ?? 0));
+
+    showOverview();
   } catch (error) {
     clear(host);
     host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
@@ -55,7 +79,7 @@ async function loadWords(lessonId, courseId) {
 
   if (lessonId) {
     const [words, lesson] = await Promise.all([
-      supabase.from('vocabulary').select(FIELDS).eq('lesson_id', lessonId),
+      supabase.from('vocabulary').select(WORD_FIELDS).eq('lesson_id', lessonId),
       supabase.from('lessons').select('title').eq('id', lessonId).maybeSingle(),
     ]);
     if (words.error) throw words.error;
@@ -73,176 +97,261 @@ async function loadWords(lessonId, courseId) {
     const position = new Map(lessons.map((lesson, i) => [lesson.id, i]));
     if (!lessons.length) return { words: [], scope: course.data?.title ?? 'Course' };
 
-    const { data, error } = await supabase.from('vocabulary').select(FIELDS).in('lesson_id', lessons.map((l) => l.id));
+    const { data, error } = await supabase.from('vocabulary').select(WORD_FIELDS).in('lesson_id', lessons.map((l) => l.id));
     if (error) throw error;
     /* Course order first, then each lesson's own word order. */
     const words = order(data).sort((a, b) => (position.get(a.lesson_id) ?? 0) - (position.get(b.lesson_id) ?? 0));
     return { words, scope: course.data ? `Course · ${course.data.title}` : 'Course' };
   }
 
-  const { data, error } = await supabase.from('vocabulary').select(FIELDS).order('created_at');
+  const { data, error } = await supabase.from('vocabulary').select(WORD_FIELDS).order('created_at');
   if (error) throw error;
   return { words: order(data), scope: 'All your vocabulary' };
 }
 
-function runDeck(host, words, learned, studentId) {
-  let mode = words.some((word) => !learned.has(word.id)) ? 'learn' : 'all';
-  let deck = [];
-  let index = 0;
-  let revealed = false;
+function setKeys(handler) {
+  if (onKey) document.removeEventListener('keydown', onKey);
+  onKey = handler;
+  if (handler) document.addEventListener('keydown', handler);
+}
 
-  const filters = el('div', { className: 'chip-row', attrs: { role: 'group', 'aria-label': 'Which words' } });
-  const summary = el('div', { className: 'flash-summary' });
-  const stage = el('div', { className: 'flash-stage' });
-  const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
+/* --- Deck overview ------------------------------------------------------ */
+
+function countBox(value, label, variant) {
+  return el('div', {
+    className: `deck-count deck-count--${variant}`,
+    children: [el('span', { className: 'deck-count__value', text: String(value) }), el('span', { className: 'deck-count__label', text: label })],
+  });
+}
+
+function dueText(card, now) {
+  if (card.state === 'new') return 'New';
+  const due = new Date(card.due_at);
+  if (due <= now) return `${STATE_LABELS[card.state]} · due now`;
+  const sameDay = due.toDateString() === now.toDateString();
+  return `${STATE_LABELS[card.state]} · due ${sameDay ? due.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : formatDate(due)}`;
+}
+
+function showOverview() {
+  setKeys(null);
+  const now = new Date();
+  const counts = deckCounts(deck, newLeft, now);
+  const studyable = Boolean(nextCard(deck, newLeft, now));
+  const graduated = deck.filter((card) => card.state === 'review').length;
+
+  const study = el('button', {
+    className: 'btn btn--primary btn--block',
+    text: 'Study now',
+    attrs: { type: 'button', disabled: !studyable },
+  });
+  study.addEventListener('click', () => startSession());
+
+  const upcoming = nextDueAt(deck);
+  const limitReached = deck.some((card) => card.state === 'new') && newLeft === 0;
+  const finished = !studyable
+    ? el('p', {
+        className: 'alert alert--success',
+        text: limitReached
+          ? `You have finished this deck for today. The daily limit of ${SRS.newPerDay} new cards is reached; more unlock tomorrow.`
+          : `You have finished this deck for now.${upcoming ? ` Next card is due ${upcoming.toDateString() === now.toDateString() ? 'later today' : formatDate(upcoming)}.` : ''}`,
+      })
+    : null;
+
+  const list = el('ul', {
+    className: 'stack stack--tight plain-list deck-browse__list',
+    attrs: { role: 'list' },
+    children: deck.map((card) =>
+      el('li', {
+        className: 'row',
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: card.word.term }),
+              el('p', { className: 'row__sub', text: [card.word.meaning_vi, card.word.definition_en].filter(Boolean).join(' · ') }),
+            ],
+          }),
+          el('span', { className: `badge${card.state === 'review' ? ' badge--success' : ''}`, text: dueText(card, now) }),
+        ],
+      }),
+    ),
+  });
 
   clear(host);
-  host.append(summary, filters, message, stage);
+  host.append(
+    el('div', {
+      className: 'deck-counts section-gap',
+      children: [countBox(counts.new, 'New', 'new'), countBox(counts.learning, 'Learning', 'learning'), countBox(counts.review, 'To review', 'review')],
+    }),
+    el('div', { className: 'stack section-gap', children: [finished, study] }),
+    el('p', {
+      className: 'text-muted text-sm section-gap',
+      text: `${deck.length} card${deck.length === 1 ? '' : 's'} in this deck · ${graduated} graduated · up to ${SRS.newPerDay} new cards a day.`,
+    }),
+    el('details', {
+      className: 'card deck-browse',
+      children: [el('summary', { text: `Browse all cards (${deck.length})` }), list],
+    }),
+  );
+}
 
-  const chips = {
-    learn: el('button', { className: 'chip', attrs: { type: 'button' } }),
-    all: el('button', { className: 'chip', attrs: { type: 'button' } }),
-  };
-  for (const [value, chip] of Object.entries(chips)) {
-    chip.addEventListener('click', () => {
-      mode = value;
-      buildDeck();
-    });
-    filters.append(chip);
-  }
+/* --- Study session ------------------------------------------------------ */
 
-  function paintSummary() {
-    const count = words.filter((word) => learned.has(word.id)).length;
-    const pct = percent(count, words.length);
-    clear(summary);
-    summary.append(
-      progressBar(pct, 'Words learned'),
-      el('div', {
-        className: 'progress-meta',
-        children: [el('span', { text: `${count} of ${words.length} words learned` }), el('span', { text: `${pct}%` })],
-      }),
-    );
-    chips.learn.textContent = `To learn · ${words.length - count}`;
-    chips.all.textContent = `All · ${words.length}`;
-    for (const [value, chip] of Object.entries(chips)) chip.setAttribute('aria-pressed', String(value === mode));
-  }
+function startSession() {
+  let reviewsDone = 0;
 
-  function buildDeck() {
-    deck = mode === 'learn' ? words.filter((word) => !learned.has(word.id)) : [...words];
-    index = 0;
-    revealed = false;
-    paintSummary();
-    paintCard();
-  }
-
-  function paintCard() {
-    clear(stage);
-    if (!deck.length || index >= deck.length) {
-      const done = el('div');
-      emptyState(done, {
-        title: mode === 'learn' && !deck.length ? 'Every word here is learned' : 'You reached the end of the deck',
-        text: 'Go through all the words again whenever you want a refresher.',
-      });
-      const again = el('button', { className: 'btn btn--primary', text: 'Review all words', attrs: { type: 'button' } });
-      again.addEventListener('click', () => {
-        mode = 'all';
-        buildDeck();
-      });
-      done.querySelector('.empty').append(el('div', { className: 'empty__action', children: [again] }));
-      stage.append(done);
+  const show = () => {
+    const now = new Date();
+    const card = nextCard(deck, newLeft, now, { reviewsDone });
+    if (!card) {
+      showOverview();
       return;
     }
+    render(card, now);
+  };
 
-    const word = deck[index];
-    const isLearned = learned.has(word.id);
+  function render(card, now) {
+    const counts = deckCounts(deck, newLeft, now);
+    const word = card.word;
+    const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'alert' } });
+    let revealed = false;
+    let saving = false;
+
+    const end = el('button', { className: 'btn btn--quiet btn--sm', text: 'End session', attrs: { type: 'button' } });
+    end.addEventListener('click', () => showOverview());
+
+    /* The queue the current card came from is underlined, as in Anki. */
+    const current = card.state === 'new' ? 'new' : card.state === 'review' ? 'review' : 'learning';
+    const count = (variant, value) =>
+      el('span', { className: `study-count study-count--${variant}${current === variant ? ' is-current' : ''}`, text: String(value) });
+    const bar = el('div', {
+      className: 'study-bar',
+      children: [
+        el('p', {
+          className: 'study-bar__counts',
+          attrs: { 'aria-label': `${counts.new} new, ${counts.learning} learning, ${counts.review} to review` },
+          children: [count('new', counts.new), count('learning', counts.learning), count('review', counts.review)],
+        }),
+        end,
+      ],
+    });
 
     const back = el('div', {
       className: 'flashcard__back',
-      attrs: { hidden: !revealed },
+      attrs: { hidden: true },
       children: [
         word.part_of_speech ? el('p', { className: 'word__pos', text: word.part_of_speech }) : null,
-        word.definition_en ? el('p', { className: 'flashcard__definition', text: word.definition_en }) : null,
         word.meaning_vi ? el('p', { className: 'flashcard__meaning', text: word.meaning_vi, attrs: { lang: 'vi' } }) : null,
+        word.definition_en ? el('p', { className: 'flashcard__definition', text: word.definition_en }) : null,
         word.example ? el('p', { className: 'word__example', text: word.example }) : null,
       ],
     });
 
-    const face = el('button', {
-      className: 'flashcard__face',
-      attrs: { type: 'button', 'aria-expanded': String(revealed) },
-      children: [
-        el('span', { className: 'flashcard__term', text: word.term }),
-        word.phonetic ? el('span', { className: 'flashcard__phonetic', text: word.phonetic }) : null,
-        el('span', { className: 'flashcard__hint', text: revealed ? 'Tap to hide the meaning' : 'Tap to show the meaning' }),
-      ],
+    const reveal = el('button', { className: 'btn btn--primary btn--block', text: 'Show answer', attrs: { type: 'button' } });
+
+    const intervals = previewIntervals(card, now);
+    const answers = el('div', {
+      className: 'rate-buttons',
+      attrs: { hidden: true, role: 'group', 'aria-label': 'How well did you remember?' },
+      children: RATINGS.map((rating) => {
+        const button = el('button', {
+          className: `rate rate--${rating.key}`,
+          attrs: { type: 'button' },
+          children: [
+            el('span', { className: 'rate__interval', text: intervals[rating.value] }),
+            el('span', { className: 'rate__label', text: rating.label }),
+          ],
+        });
+        button.addEventListener('click', () => answer(rating.value));
+        return button;
+      }),
     });
-    face.addEventListener('click', () => {
-      revealed = !revealed;
-      paintCard();
+
+    const doReveal = () => {
+      if (revealed) return;
+      revealed = true;
+      back.hidden = false;
+      reveal.hidden = true;
+      answers.hidden = false;
+    };
+    reveal.addEventListener('click', doReveal);
+
+    async function answer(rating) {
+      if (!revealed || saving) return;
+      saving = true;
+      setMessage(message, '');
+      for (const button of answers.querySelectorAll('button')) button.disabled = true;
+
+      const wasNew = card.state === 'new';
+      const updated = schedule(card, rating, new Date());
+      const { error } = await supabase.from('vocabulary_progress').upsert(
+        {
+          student_id: studentId,
+          vocabulary_id: card.id,
+          state: updated.state,
+          step: updated.step,
+          ease: updated.ease,
+          interval_days: updated.interval_days,
+          due_at: updated.due_at,
+          reps: updated.reps,
+          lapses: updated.lapses,
+          last_reviewed_at: updated.last_reviewed_at,
+          is_learned: updated.state === 'review',
+        },
+        { onConflict: 'student_id,vocabulary_id' },
+      );
+      if (error) {
+        saving = false;
+        for (const button of answers.querySelectorAll('button')) button.disabled = false;
+        setMessage(message, `${describeError(error)} Your answer was not saved; try again.`);
+        return;
+      }
+
+      Object.assign(card, updated);
+      if (wasNew) newLeft = Math.max(0, newLeft - 1);
+      reviewsDone += 1;
+      show();
+    }
+
+    /* Space or Enter reveals, then means Good; 1–4 rate. A focused button
+     * keeps its own Enter so keyboard users can pick any rating. */
+    setKeys((event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, select')) return;
+      if (event.key === ' ' || (event.key === 'Enter' && !target?.closest('button'))) {
+        event.preventDefault();
+        if (!revealed) doReveal();
+        else answer(3);
+      } else if (revealed && ['1', '2', '3', '4'].includes(event.key)) {
+        answer(Number(event.key));
+      }
     });
 
-    const audio = pronunciationButton(word);
-
-    const stillLearning = el('button', { className: 'btn btn--secondary', text: 'Still learning', attrs: { type: 'button' } });
-    const know = el('button', { className: 'btn btn--primary', text: 'I know this', attrs: { type: 'button' } });
-    stillLearning.addEventListener('click', () => mark(word, false, [stillLearning, know]));
-    know.addEventListener('click', () => mark(word, true, [stillLearning, know]));
-
-    const prev = el('button', { className: 'icon-btn', text: '‹', attrs: { type: 'button', 'aria-label': 'Previous word', disabled: index === 0 } });
-    const next = el('button', { className: 'icon-btn', text: '›', attrs: { type: 'button', 'aria-label': 'Next word' } });
-    prev.addEventListener('click', () => move(-1));
-    next.addEventListener('click', () => move(1));
-
-    stage.append(
+    clear(host);
+    host.append(
+      bar,
       el('article', {
-        className: `flashcard${isLearned ? ' flashcard--learned' : ''}`,
+        className: 'flashcard',
         children: [
           el('div', {
             className: 'flashcard__top',
+            children: [el('span', { className: 'text-subtle text-sm', text: STATE_LABELS[card.state] }), pronunciationButton(word)],
+          }),
+          el('div', {
+            className: 'flashcard__front',
             children: [
-              el('span', { className: 'text-subtle text-sm', text: `${index + 1} / ${deck.length}` }),
-              isLearned ? el('span', { className: 'badge badge--success', text: 'Learned' }) : null,
-              audio,
+              el('span', { className: 'flashcard__term', text: word.term }),
+              word.phonetic ? el('span', { className: 'flashcard__phonetic', text: word.phonetic }) : null,
             ],
           }),
-          face,
           back,
         ],
       }),
-      el('div', { className: 'flash-actions', children: [stillLearning, know] }),
-      el('div', { className: 'flash-nav', children: [prev, next] }),
+      message,
+      el('div', { className: 'study-actions', children: [reveal, answers] }),
+      el('p', { className: 'text-subtle text-sm text-center study-hint', text: 'Keyboard: Space to show the answer, 1–4 to rate.' }),
     );
   }
 
-  function move(step) {
-    index = Math.min(deck.length, Math.max(0, index + step));
-    revealed = false;
-    paintCard();
-  }
-
-  async function mark(word, isLearned, buttons) {
-    setMessage(message, '');
-    for (const button of buttons) button.disabled = true;
-    const { error } = await supabase
-      .from('vocabulary_progress')
-      .upsert({ student_id: studentId, vocabulary_id: word.id, is_learned: isLearned }, { onConflict: 'student_id,vocabulary_id' });
-    if (error) {
-      for (const button of buttons) button.disabled = false;
-      setMessage(message, describeError(error));
-      return;
-    }
-    if (isLearned) learned.add(word.id);
-    else learned.delete(word.id);
-    paintSummary();
-    move(1);
-  }
-
-  /* Arrow keys page through the deck, for desk use. */
-  document.addEventListener('keydown', (event) => {
-    if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
-    if (event.key === 'ArrowRight') move(1);
-    else if (event.key === 'ArrowLeft' && index > 0) move(-1);
-  });
-
-  buildDeck();
+  show();
 }

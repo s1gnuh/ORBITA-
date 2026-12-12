@@ -123,7 +123,8 @@ reorder lessons and modules.
 
 **Vocabulary** — word or phrase, phonetic transcription, pronunciation, part of
 speech, English definition, Vietnamese meaning, example sentence, level, lesson.
-Simple flashcard interface. Mark as Learned / Unlearned.
+Anki-style flashcards with spaced repetition (approved change, see §13):
+decks per lesson / course / everything, Again / Hard / Good / Easy.
 
 **Grammar** — topic title, explanation, rules, examples, CEFR level, lesson.
 Clean readable formatting.
@@ -171,7 +172,8 @@ metadata and storage paths.
 
 SQL lives in `sql/`, kept in sync with the real Supabase project, and is run in
 this order: `schema.sql`, `policies.sql`, `seed.sql`, `functions.sql`. Every
-file is safe to re-run. `functions.sql` holds the student-facing RPCs:
+file is safe to re-run. `sql/migrations/` holds changes for a database created
+before them (a fresh install already gets them from `schema.sql`). `functions.sql` holds the student-facing RPCs:
 `course_outline` and the assessment API (`exercise_overview`,
 `start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`).
 
@@ -229,7 +231,8 @@ Complete and test each phase before starting the next.
       course page with outline and enrolment, lesson reader (text, signed
       images/audio/PDF, transcripts, vocabulary with pronunciation, grammar,
       practice list, mark complete, bookmark, previous/next), vocabulary
-      flashcards per lesson / course / everything with Learned state.
+      Anki-style flashcards (deck overview, study session, SM-2 scheduling
+      in `js/srs.js`) per lesson / course / everything.
 - [~] **Phase 4 — Assessment and progress.** Exercise intro, timed and
       untimed attempts with resume, server-side grading, result and full
       review; Home (continue, courses, recent, completed, latest results) and
@@ -274,9 +277,9 @@ _Last updated: 2026-12-12_
 - **Phase:** 1 done and verified. 2–5 code-complete and committed; none of
   them has been exercised in a real browser yet. The user asked for one test
   pass at the end (see §13), so that pass is the next step.
-- **Before testing:** run `sql/functions.sql` in the Supabase SQL editor.
-  Without it the course page, lesson pager, flashcards-by-course and every
-  exercise fail with "function … does not exist".
+- **Before testing:** `sql/functions.sql` has been run (user, 2026-12-12).
+  `sql/migrations/001_flashcard_scheduling.sql` must also be run, or the
+  flashcard pages fail with "column … does not exist".
 - **Browser test checklist** (admin account plus one student account):
   1. Admin: create a course with cover, two modules, three lessons; publish
      the course and two lessons; add text, an image, a PDF, an MP3 with
@@ -289,8 +292,11 @@ _Last updated: 2026-12-12_
   3. Lesson: image, audio, PDF and transcript open; pronunciation plays;
      bookmark toggles; mark complete; Next/Previous; the draft lesson never
      appears.
-  4. Flashcards from the lesson, from the course page and from My Learning;
-     tap to reveal; I know this / Still learning persist after reload.
+  4. Flashcards from the lesson, the course page and My Learning: deck shows
+     New / Learning / To review; Study now; Show answer (or Space); the four
+     buttons show their intervals (new card: 1m 6m 10m 4d); Again brings the
+     card back within the session; reload keeps the schedule; finished deck
+     says when the next card is due; My Learning shows "N due today".
   5. Exercise: start, answer some, reload mid-way (answers restored), submit
      with blanks (confirmation), result + review show correct answers and
      explanations; attempts list; max attempts respected.
@@ -431,6 +437,16 @@ _Last updated: 2026-12-12_
   images, media and connections additionally to the Supabase project origin.
   Inline `<script>`/`<style>` are therefore not allowed anywhere: the index
   redirect moved to `js/entry.js`, the profile styles to `components.css`.
+
+- **2026-12-12** — Flashcards follow Anki (user request) instead of the
+  spec's Learned / Unlearned toggle. SM-2 with Anki's defaults: learning
+  steps 1 m and 10 m, graduate at 1 day (Easy 4), starting ease 250%,
+  Hard x1.2, Easy bonus x1.3, lapse → 10 m relearning step and ease −20%,
+  20 new cards a day counted across all decks. Scheduling runs in the browser
+  (`js/srs.js`, pure functions) and is stored per word in
+  `vocabulary_progress`. _Why client-side:_ it is the student's own study
+  schedule; tampering only hurts themselves, unlike scores. `is_learned` is
+  kept and means "graduated to review".
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English
