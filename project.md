@@ -251,9 +251,10 @@ _Last updated: 2026-12-12_
 
 - **Phase:** none started. Next action is Phase 1 — project structure, Supabase
   config, database schema, mobile UI foundation.
-- **Repo:** git initialized on branch `main`.
-  `origin` = `https://github.com/s1gnuh/ORBITA-.git` (empty on GitHub).
-- **Commits:** `dd27b6a` — gitignore + design references. **Not yet pushed.**
+- **Repo:** branch `main` tracks `origin/main` at
+  `https://github.com/s1gnuh/ORBITA-.git`.
+- **Commits:** `dd27b6a` gitignore + design references, `92766cc` project
+  context files. Both pushed; local and remote are in sync.
 - **Code:** no application code written yet.
 - **Supabase:** project not created; no keys available yet.
 - **Vercel:** not connected.
