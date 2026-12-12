@@ -314,9 +314,10 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-12_
 
-- **Waiting on the user:** run `sql/migrations/003_learning_activity.sql`
-  in the Supabase SQL Editor (it also backfills XP from existing progress).
-  Until then Home, My Learning and Profile simply hide the reward sections.
+- **Migration 003 applied** (user, 2026-12-12) and verified from outside:
+  `learning_stats`, `daily_missions`, `log_study_time` and the
+  `learning_activity` table exist and refuse the anon role, as intended.
+  The rewards checklist item 13 below is ready to test.
 - **Rewards pass (2026-12-12, user's post-login brief):** `js/gamify.js`
   (stats, rewards, celebration, study-time tracking, ring/comet/week
   pieces), `js/home.js` (new Home), My Learning progress sections, Profile
@@ -406,7 +407,7 @@ _Last updated: 2026-12-12_
 - **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
   `js/config.js`. schema, policies, seed, `functions.sql` and migrations
-  001 and 002 applied (003 pending, see above); first admin promoted. Migration 002 verified
+  001, 002 and 003 applied; first admin promoted. Migration 002 verified
   2026-12-12: `course_lesson_counts` exists and refuses the anon role, as
   intended. The user reported the Auth Redirect URL
   `https://orbita-five-ecru.vercel.app/pages/reset-password.html` as added
