@@ -364,12 +364,13 @@ _Last updated: 2026-12-12_
   pending in GitHub settings (no `gh` CLI here).
 - **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
-  `js/config.js`. schema, policies, seed, `functions.sql` and migration 001
-  applied; first admin promoted. **Pending (user):** run
-  `sql/migrations/002_catalogue_lesson_counts.sql` (until then Explore just
-  omits lesson counts), and add
-  `https://orbita-five-ecru.vercel.app/pages/reset-password.html` to Auth →
-  Redirect URLs so the password-reset email works.
+  `js/config.js`. schema, policies, seed, `functions.sql` and migrations
+  001 and 002 applied; first admin promoted. Migration 002 verified
+  2026-12-12: `course_lesson_counts` exists and refuses the anon role, as
+  intended. The user reported the Auth Redirect URL
+  `https://orbita-five-ecru.vercel.app/pages/reset-password.html` as added
+  (2026-12-12); it cannot be checked from outside the dashboard, so the
+  Forgot password test in item 11 below confirms it.
 - **Vercel:** `https://orbita-five-ecru.vercel.app`, auto-deploys from
   `main`. `.vercelignore` keeps `sql/`, `tools/`, `design-reference/` and
   the project docs out. Supabase Auth Site URL / Redirect URLs must point at
