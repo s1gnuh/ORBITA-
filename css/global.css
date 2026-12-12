@@ -1,6 +1,6 @@
 /* ORBITA — base typography and app shell
- * Mobile-first. Everything here describes the phone layout; responsive.css
- * widens it for tablet and desktop.
+ * Everything here describes the phone layout, which is the only layout:
+ * responsive.css centres it as a phone-width column on wider screens.
  */
 
 html {
@@ -177,7 +177,7 @@ body[data-scrolled] .app-header--large .app-header__title {
 
 .bottom-nav {
   position: fixed;
-  inset-inline: 0;
+  inset-inline: var(--frame-inset);
   bottom: 0;
   z-index: var(--z-nav);
   display: flex;

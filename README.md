@@ -28,7 +28,8 @@ It is built deliberately small and dependable:
 
 - **No framework, no build step.** Plain HTML, CSS and ES modules, served as static files.
 - **Supabase does the backend.** PostgreSQL, Auth, Storage, and Row Level Security on every table.
-- **Installable and fast.** A service worker caches the app shell. The app runs full-screen from the home screen on Android, iOS and desktop.
+- **A phone app first.** Bottom tab bar, bottom sheets, pull to refresh, light haptics. On a tablet or computer the same app sits in a centred phone-width column instead of turning into a website.
+- **Installable and fast.** A service worker caches the app shell. The app runs full-screen from the home screen on Android, iOS and desktop; Profile → *Get the app* offers the install.
 - **Content first.** No AI features, social feeds, payments, streaks or badges. The app delivers lessons and records real progress.
 
 ## Features
@@ -110,6 +111,7 @@ js/
   head.js                            theme and page transitions, before first paint
   navigation.js  utils.js  ui.js      shared UI: nav, helpers, dialogs, toasts
   preferences.js                      device settings (theme, new cards a day)
+  native.js                           install offer, pull to refresh
   progress.js  courses.js  lessons.js student pages
   vocabulary.js  srs.js                flashcards and scheduler
   exercises.js  profile.js

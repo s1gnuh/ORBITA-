@@ -14,7 +14,7 @@ import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { qs, el, clear, setMessage, setBusy, formatDate, formatDuration, param } from './utils.js';
-import { confirmDialog } from './ui.js';
+import { confirmDialog, haptic } from './ui.js';
 
 const STORE_PREFIX = 'orbita:attempt:';
 const TYPE_LABELS = {
@@ -293,7 +293,9 @@ function runAttempt(overview, attempt) {
       confirmLabel: left ? 'Submit anyway' : 'Submit',
       cancelLabel: 'Keep working',
     });
-    if (ok) send(false);
+    if (!ok) return;
+    haptic(15);
+    send(false);
   });
 
   clear(host);

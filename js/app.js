@@ -16,6 +16,7 @@ import { initExercise } from './exercises.js';
 import { initProfile } from './profile.js';
 import { initAdmin } from './admin.js';
 import { registerServiceWorker } from './pwa.js';
+import { initPullToRefresh } from './native.js';
 import { qs, el } from './utils.js';
 
 /* --- Network status -----------------------------------------------------
@@ -68,6 +69,7 @@ async function boot() {
   initNetworkBanner();
   initScrollState();
   initBackButton();
+  initPullToRefresh();
   registerServiceWorker();
 
   const init = PAGES[document.body.dataset.page];

@@ -1,8 +1,8 @@
 /* ORBITA — navigation
  *
  * The nav markup lives here rather than in each page, so the four sections stay
- * identical everywhere. The same component is a bottom bar on a phone and a
- * sidebar on a wide screen; responsive.css handles that switch.
+ * identical everywhere. It is a bottom tab bar on every screen size; on a
+ * wide screen it sits at the foot of the centred app column.
  */
 
 import { ROUTES } from './config.js';

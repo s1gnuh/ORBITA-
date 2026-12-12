@@ -169,3 +169,12 @@ export function debounce(fn, wait = 200) {
     timer = window.setTimeout(() => fn(...args), wait);
   };
 }
+
+/* A short tap of the vibration motor for a decisive action (rating a card,
+ * submitting an exercise), as native apps do. Android only: iOS browsers
+ * ignore it. Skipped when the student has asked for reduced motion. */
+export function haptic(duration = 10) {
+  if (typeof navigator.vibrate !== 'function') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  try { navigator.vibrate(duration); } catch { /* not allowed here */ }
+}

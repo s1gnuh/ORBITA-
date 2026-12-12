@@ -599,7 +599,7 @@ img.cover-art--thumb { object-fit: cover; padding: 0; }
 /* Offline / network banner, driven by js/app.js. */
 .net-banner {
   position: fixed;
-  inset-inline: 0;
+  inset-inline: var(--frame-inset);
   top: 0;
   z-index: var(--z-toast);
   padding: var(--space-2) var(--gutter);
@@ -2178,7 +2178,7 @@ span.row__sub { display: block; }
 
 .update-banner {
   position: fixed;
-  inset-inline: var(--gutter);
+  inset-inline: calc(var(--frame-inset) + var(--gutter));
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-3));
   z-index: var(--z-toast);
   display: flex;
@@ -2244,7 +2244,7 @@ span.row__sub { display: block; }
 /* --- Toast ------------------------------------------------------------------ */
 .toast-host {
   position: fixed;
-  inset-inline: var(--gutter);
+  inset-inline: calc(var(--frame-inset) + var(--gutter));
   bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-3));
   z-index: var(--z-toast);
   display: flex;
@@ -2277,14 +2277,14 @@ body:not(:has(.bottom-nav)) .toast-host { bottom: calc(env(safe-area-inset-botto
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
 
 /* --- Sheet (confirmation dialog) ------------------------------------------
- * Slides up from the bottom edge on a phone, where the thumb already is;
- * a centred dialog on a wide screen. The native backdrop dims the page and
- * makes it inert.
+ * Slides up from the bottom edge, where the thumb already is. On a wide
+ * screen it rises inside the app column, as it would on the phone. The
+ * native backdrop dims the page and makes it inert.
  */
 .sheet {
   width: 100%;
-  max-width: 100%;
-  margin: auto 0 0;
+  max-width: var(--app-max);
+  margin: auto auto 0;
   padding: var(--space-3) var(--gutter) max(var(--space-5), env(safe-area-inset-bottom));
   background: var(--surface-raised);
   border: 0;
@@ -2327,23 +2327,6 @@ body:not(:has(.bottom-nav)) .toast-host { bottom: calc(env(safe-area-inset-botto
 
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes fade-in { from { opacity: 0; } }
-
-@media (min-width: 40rem) {
-  .sheet {
-    max-width: 26rem;
-    margin: auto;
-    padding: var(--space-6);
-    border-radius: var(--radius-xl);
-  }
-
-  .sheet[open] { animation-name: dialog-in; }
-  .sheet__handle { display: none; }
-
-  .sheet__actions { flex-direction: row; justify-content: flex-end; }
-  .sheet__actions .btn { width: auto; }
-}
-
-@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 
 /* --- Flashcard: tap to turn ------------------------------------------------ */
 .flashcard--tappable { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -2508,16 +2491,11 @@ body[data-auth="pending"] .landing { visibility: hidden; }
   .landing__actions { flex-direction: row; }
 }
 
-@media (min-width: 56rem) {
-  .landing__main {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: center;
-    column-gap: var(--space-12);
-  }
-
-  .landing__hero { padding: var(--space-16) 0; }
-  .landing__points { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Opened from the home screen, the landing page is the app's welcome
+ * screen: the pitch and the footer belong to the website, not the app. */
+@media (display-mode: standalone) {
+  .landing__points,
+  .landing__footer { display: none; }
 }
 
 /* --- Search ------------------------------------------------------------------ */
@@ -2671,3 +2649,129 @@ button.row {
 
 .auth__brand,
 .landing__brand { min-height: var(--tap-target); }
+
+/* --- App behaviour -------------------------------------------------------------
+ * What separates an app from a web page under the thumb: no double-tap zoom
+ * delay (pinch zoom still works), controls and bars that do not start a text
+ * selection or open the long-press link preview. What students read (lesson
+ * text, word lists, form fields) stays selectable.
+ */
+html { touch-action: manipulation; }
+
+.app-header,
+.bottom-nav,
+.btn,
+.chip,
+.rate,
+.segmented,
+.quiz-bar,
+.flashcard--tappable,
+.continue-card,
+.card--interactive,
+.row--interactive,
+.landing__bar,
+.sheet__handle {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.bottom-nav a,
+.app-header a,
+.btn,
+.continue-card,
+.card--interactive,
+.row--interactive,
+.landing__brand,
+.auth__brand,
+.app-header__brand img {
+  -webkit-touch-callout: none;
+}
+
+/* --- Install card (Profile) ------------------------------------------------- */
+.install-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.install-card__icon {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.install-card__body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.install-card__title { font-weight: var(--weight-semibold); }
+
+.install-card__text { color: var(--ink-muted); }
+
+.install-card__steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--ink-muted);
+}
+
+.install-card__steps li + li { margin-top: var(--space-1); }
+
+/* --- Pull to refresh (installed app, tab screens) ----------------------------
+ * js/native.js sets --ptr-pull (how far it has travelled) and --ptr-turn
+ * (how far the arc has turned) as the finger moves.
+ */
+.ptr {
+  --ptr-pull: 0px;
+  --ptr-turn: 0deg;
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + var(--space-2));
+  left: 50%;
+  z-index: var(--z-overlay);
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: -1.25rem;
+  background: var(--surface-raised);
+  border-radius: 50%;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(var(--ptr-pull) - 3.5rem));
+}
+
+.ptr.is-pulling,
+.ptr.is-refreshing { opacity: 1; }
+
+.ptr.is-settling {
+  transition: transform var(--duration) var(--ease), opacity var(--duration) var(--ease);
+}
+
+.ptr::before {
+  content: "";
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--ink-subtle);
+  border-right-color: transparent;
+  border-radius: 50%;
+  transform: rotate(var(--ptr-turn));
+}
+
+.ptr.is-ready::before,
+.ptr.is-refreshing::before {
+  border-color: var(--accent);
+  border-right-color: transparent;
+}
+
+.ptr.is-refreshing::before { animation: spin 700ms linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr.is-refreshing::before { animation: none; }
+}

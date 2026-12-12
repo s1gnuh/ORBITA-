@@ -219,7 +219,13 @@
 
   /* --- Layout ------------------------------------------------------------ */
   --content-max: 42rem;    /* reading measure, about 70 characters */
-  --app-max: 68rem;        /* desktop shell */
+  /* ORBITA is a phone app first. On a wide screen every page sits in one
+   * centred phone-width column; nothing switches to a website layout. */
+  --app-max: 30rem;        /* the app column: 480px */
+  --frame-backdrop: var(--canvas-sunken); /* the screen around the column */
+  /* Distance from each edge of the viewport to the column. Fixed bars use it
+   * so they line up with the column. 0 on a phone; responsive.css sets it. */
+  --frame-inset: 0px;
   --nav-height: 3.5rem;    /* bottom nav, excluding safe area */
   --header-height: 3.25rem;
   --tap-target: 2.75rem;   /* 44px floor */

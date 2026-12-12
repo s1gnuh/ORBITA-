@@ -5,6 +5,7 @@ import { requireAuth, getProfile, isAdmin, signOut } from './auth.js';
 import { renderNav } from './navigation.js';
 import { qs, qsa, el, setMessage, setBusy, initials } from './utils.js';
 import { toast, validateField, clearErrorsOnInput, confirmDialog } from './ui.js';
+import { installOption, onInstallChange, promptInstall } from './native.js';
 import {
   getThemePreference, setThemePreference, getDailyNewCards, setDailyNewCards, NEW_CARD_OPTIONS,
 } from './preferences.js';
@@ -68,6 +69,8 @@ export async function initProfile() {
     toast(`Up to ${newCards.value} new cards a day`, { tone: 'success' });
   });
 
+  initInstall();
+
   qs('#sign-out').addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Sign out of ORBITA?',
@@ -76,4 +79,29 @@ export async function initProfile() {
     });
     if (ok) signOut();
   });
+}
+
+/* "Get the app" appears only when there is something to do: a browser that
+ * can install ORBITA gets a button, an iPhone or iPad gets the two steps, and
+ * an installed copy shows nothing. */
+function initInstall() {
+  const section = qs('#install');
+  const button = qs('#install-button');
+  const steps = qs('#install-steps');
+
+  const sync = () => {
+    const option = installOption();
+    section.hidden = !option;
+    button.hidden = option !== 'prompt';
+    steps.hidden = option !== 'ios';
+  };
+
+  button.addEventListener('click', async () => {
+    const outcome = await promptInstall();
+    if (outcome === 'accepted') toast('ORBITA is being added to your home screen', { tone: 'success' });
+    sync();
+  });
+
+  onInstallChange(sync);
+  sync();
 }

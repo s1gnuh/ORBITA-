@@ -27,7 +27,8 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 
 - **Không framework, không bước build.** Chỉ HTML, CSS và ES module thuần, phục vụ dưới dạng file tĩnh.
 - **Supabase lo phần backend.** PostgreSQL, Auth, Storage, và Row Level Security trên mọi bảng.
-- **Cài đặt được, chạy nhanh.** Service worker lưu sẵn khung ứng dụng (app shell). App chạy toàn màn hình từ màn hình chính trên Android, iOS và máy tính.
+- **Ưu tiên ứng dụng điện thoại.** Thanh tab dưới cùng, bảng trượt từ dưới lên (bottom sheet), kéo để làm mới, rung nhẹ khi thao tác. Trên máy tính bảng hay máy tính, app vẫn giữ nguyên dạng điện thoại trong một cột ở giữa màn hình thay vì biến thành website.
+- **Cài đặt được, chạy nhanh.** Service worker lưu sẵn khung ứng dụng (app shell). App chạy toàn màn hình từ màn hình chính trên Android, iOS và máy tính; mục Profile → *Get the app* hướng dẫn cài đặt.
 - **Nội dung là trọng tâm.** Không có tính năng AI, mạng xã hội, thanh toán, chuỗi ngày học hay huy hiệu. App truyền tải bài học và ghi nhận tiến độ thật.
 
 ## Tính năng
@@ -109,6 +110,7 @@ js/
   head.js                            theme và hiệu ứng chuyển trang, chạy trước lần vẽ đầu
   navigation.js  utils.js  ui.js      giao diện dùng chung: điều hướng, tiện ích, hộp thoại, toast
   preferences.js                      cài đặt trên thiết bị (theme, số thẻ mới mỗi ngày)
+  native.js                           đề nghị cài app, kéo để làm mới
   progress.js  courses.js  lessons.js các trang học viên
   vocabulary.js  srs.js                flashcard và bộ lập lịch
   exercises.js  profile.js

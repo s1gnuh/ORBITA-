@@ -14,6 +14,7 @@ import { qs, el, clear, emptyState, setMessage, param, formatDate } from './util
 import { loadOutline, flattenLessons } from './courses.js';
 import { pronunciationButton } from './lessons.js';
 import { getDailyNewCards } from './preferences.js';
+import { haptic } from './ui.js';
 import {
   RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
 } from './srs.js';
@@ -263,7 +264,7 @@ function startSession() {
             el('span', { className: 'rate__label', text: rating.label }),
           ],
         });
-        button.addEventListener('click', () => answer(rating.value));
+        button.addEventListener('click', () => { haptic(); answer(rating.value); });
         return button;
       }),
     });

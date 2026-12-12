@@ -1,5 +1,8 @@
 /* ORBITA — responsive layers
- * Mobile is the baseline everywhere else; this file only widens it.
+ * ORBITA is a phone app. Every layout in the other files is the phone layout,
+ * and no screen size switches it to a website layout: on a tablet or a
+ * computer the whole app sits in one centred, phone-width column (--app-max)
+ * with the same header, bottom tab bar and bottom sheets.
  * Load last.
  */
 
@@ -9,158 +12,57 @@
   :root { --gutter: var(--space-5); }
 }
 
-/* --- Tablet -------------------------------------------------------------- */
-
-@media (min-width: 48rem) {
-  :root { --gutter: var(--space-6); }
-
-  .app-main {
-    width: 100%;
-    max-width: var(--app-max);
-    margin-inline: auto;
-  }
-
-  /* Course catalogue becomes a grid once there is room for two columns. */
-  .card-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
-  }
-
-  .bottom-nav__item { font-size: var(--text-sm); }
-}
-
-/* --- Desktop ------------------------------------------------------------
- * The bottom bar is a phone pattern. On a wide screen it becomes a sidebar, so
- * the app still reads as an application rather than a stretched phone layout.
+/* --- Wider than a phone: the app column ---------------------------------
+ * The page becomes a column on a quiet backdrop. Fixed bars (tab bar,
+ * offline notice, toasts, update prompt) are pinned to the column's edges
+ * through --frame-inset, and bottom sheets rise inside it.
  */
 
-@media (min-width: 64rem) {
-  .app-shell {
-    display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
-    grid-template-areas:
-      "nav header"
-      "nav main";
-    grid-template-rows: auto 1fr;
+@media (min-width: 36rem) {
+  :root { --frame-inset: calc((100% - var(--app-max)) / 2); }
+
+  html {
+    background: var(--frame-backdrop);
+    /* A page that scrolls and one that does not keep the column in the
+     * same place. */
+    scrollbar-gutter: stable;
   }
 
-  .app-header {
-    grid-area: header;
-    padding-inline: var(--space-8);
-  }
-
-  .app-main {
-    grid-area: main;
-    padding: var(--space-8);
-    padding-bottom: var(--space-16);
+  body {
     max-width: var(--app-max);
+    margin-inline: auto;
+    box-shadow: 0 0 0 1px var(--border);
   }
 
-  .bottom-nav {
-    grid-area: nav;
-    position: sticky;
-    top: 0;
-    bottom: auto;
-    align-self: start;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: var(--space-1);
-    height: 100vh;
-    height: 100dvh;
-    padding: var(--space-6) var(--space-3);
-    background: var(--canvas);
-    border-right: 1px solid var(--divider);
-    box-shadow: none;
+  /* The column edge stays still while pages change, so the content swap
+   * is a cross-fade instead of a sideways push of the whole screen. */
+  ::view-transition-old(root),
+  html:active-view-transition-type(back)::view-transition-old(root) {
+    animation: vt-fade-out 140ms var(--ease) both;
   }
 
-  .bottom-nav::before {
-    content: "ORBITA";
-    display: block;
-    padding: 0 var(--space-3) var(--space-6);
-    font-family: var(--font-display);
-    font-weight: var(--weight-display);
-    font-size: var(--text-lg);
-    letter-spacing: 0.2em;
-    color: var(--ink);
+  ::view-transition-new(root),
+  html:active-view-transition-type(back)::view-transition-new(root) {
+    animation: vt-fade-in 220ms var(--ease-out) both;
   }
-
-  .bottom-nav__item {
-    flex: 0 0 auto;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--space-3);
-    width: 100%;
-    min-height: var(--tap-target);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    font-size: var(--text-base);
-  }
-
-  .bottom-nav__item[aria-current="page"] {
-    background: var(--accent-soft);
-  }
-
-  /* In the sidebar the whole row is the highlight, so the icon drops its
-   * pill. */
-  .bottom-nav__icon,
-  .bottom-nav__item[aria-current="page"] .bottom-nav__icon {
-    width: auto;
-    height: auto;
-    background: none;
-  }
-
-  /* The sidebar carries the wordmark, so the Home header does not repeat it. */
-  .app-header__brand { visibility: hidden; }
-
-  .card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
 }
 
 /* --- Print -------------------------------------------------------------- */
 
 @media print {
+  html { background: var(--surface); }
+
+  body {
+    max-width: none;
+    box-shadow: none;
+  }
+
   .app-header,
   .bottom-nav,
-  .net-banner { display: none; }
+  .net-banner,
+  .toast-host,
+  .update-banner { display: none; }
 
   .app-main { padding: 0; }
   body { background: var(--surface); }
-}
-
-/* --- Focus pages and wide-screen additions --------------------------------
- * Lessons, flashcards and exercises drop the navigation, so on desktop they
- * stay a single centred reading column instead of the sidebar grid.
- */
-
-@media (min-width: 48rem) {
-  .course-hero {
-    width: 100%;
-    margin: 0 0 var(--space-6);
-    border-radius: var(--radius-xl);
-  }
-
-  .stat-row--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .chip-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
-  .app-main--reading { max-width: calc(var(--content-max) + 2 * var(--gutter)); }
-}
-
-@media (min-width: 64rem) {
-  .app-shell--focus {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .app-shell--focus .app-main {
-    padding: var(--space-8) var(--gutter) var(--space-16);
-  }
-
-  .quiz-bar { margin-top: calc(var(--space-8) * -1); }
-}
-
-@media (min-width: 64rem) {
-  .update-banner { bottom: var(--space-6); }
 }

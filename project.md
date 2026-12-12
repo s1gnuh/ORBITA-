@@ -198,8 +198,17 @@ My Learning, Profile.
 spacing, readable type, full-width learning content, responsive course cards,
 simple lesson navigation, correctly sized inputs.
 
-**Tablet and desktop** — responsive containers, sidebar navigation where
-appropriate, consistent hierarchy.
+**Tablet and desktop** — no website layout. Above 36rem (576 px) every page,
+admin included, sits in one centred phone-width column (`--app-max`, 480 px)
+on the `--frame-backdrop` colour, with the same header, bottom tab bar and
+bottom sheets as on a phone. Fixed bars align to the column through
+`--frame-inset`. Page changes cross-fade there instead of sliding (see §13).
+
+**App behaviour** — no double-tap zoom delay, bars and controls are not
+text-selectable and suppress the long-press link preview (lesson text stays
+selectable), light haptics on rating a card and submitting an exercise,
+pull to refresh on the four tab screens when installed, an install card in
+Profile, and the landing page trimmed to a welcome screen when installed.
 
 ## 10. Security and PWA
 
@@ -255,8 +264,9 @@ Complete and test each phase before starting the next.
 index.html  offline.html  manifest.json  service-worker.js  vercel.json
 assets/  icons/ (generated)  vendor/supabase-js-<version>.js
 css/     reset.css variables.css global.css components.css responsive.css
-js/      app.js entry.js pwa.js config.js supabase.js auth.js navigation.js
-         utils.js progress.js courses.js lessons.js vocabulary.js
+js/      head.js (classic, render-blocking) app.js entry.js pwa.js native.js
+         config.js supabase.js auth.js navigation.js ui.js preferences.js
+         utils.js srs.js progress.js courses.js lessons.js vocabulary.js
          exercises.js profile.js admin.js admin-kit.js admin-content.js
          admin-exercises.js
 pages/   login.html register.html dashboard.html explore.html my-learning.html
@@ -287,6 +297,10 @@ _Last updated: 2026-12-12_
 - **Before testing:** `sql/functions.sql` and
   `sql/migrations/001_flashcard_scheduling.sql` have both been run (user,
   2026-12-12).
+- **Phone-app pass (2026-12-12, user: "thiên về ứng dụng điện thoại hơn là
+  web"):** desktop sidebar removed; wide screens show the centred app column;
+  app behaviour items in §9 (`js/native.js`). Width × theme audit clean;
+  pull to refresh checked with real touch events. Service worker v5.
 - **Premium UI pass (2026-12-12, user's master brief):** sage palette,
   Manrope + Inter, dark mode, landing page, password reset, confirmation
   sheet, search, expandable outline, vocabulary highlighting; see §13.
@@ -336,6 +350,11 @@ _Last updated: 2026-12-12_
       four tabs cross-fades, opening a course or lesson slides forward, Back
       slides back; header and nav stay put. Other browsers get a short
       fade-up. With "reduce motion" on, nothing moves.
+  12. Phone-app pass: on a computer every page is a centred phone column
+      with the tab bar at its foot and sheets rising inside it; Profile →
+      Get the app shows Install (Chrome/Edge/Android) or the two Safari steps
+      (iPhone/iPad) and disappears once installed; in the installed app,
+      pulling Home down from the top reloads it, while a lesson does not.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
@@ -525,7 +544,8 @@ _Last updated: 2026-12-12_
   (`forgot-password.html` / `reset-password.html`; the reply never reveals
   whether an address is registered), show-password toggle, inline field
   errors with `aria-invalid`, a shared confirmation sheet (`js/ui.js`,
-  native `<dialog>`: bottom sheet on a phone, centred on desktop) replacing
+  native `<dialog>` bottom sheet; centred on desktop until the phone-app
+  pass below) replacing
   every `window.confirm`, toasts, catalogue search (debounced, accent-
   insensitive) and lesson counts (`course_lesson_counts`, migration 002,
   degrades to no count), expandable course modules with an *Up next*
@@ -540,6 +560,22 @@ _Last updated: 2026-12-12_
   theme and fails on horizontal overflow, elements past the viewport edge or
   script errors; it also lists touch targets under 44 px at 390 px. Final run:
   no problems. Compact controls get an invisible 44 px hit area.
+
+- **2026-12-12** — Phone app over website (user's request; user chose the
+  centred column over keeping the sidebar). Wide screens show the phone
+  layout in a 480 px column; the sidebar, multi-column card grids and the
+  centred dialog are gone. _Why:_ one layout to design and test, and ORBITA
+  reads as the same app everywhere. In the column the page change is a
+  cross-fade, because a sideways push would move the column edge too.
+  Native-feel additions (all real behaviour, nothing simulated): install
+  card using the browser's own install offer (the automatic mini-infobar is
+  suppressed in favour of it) or Safari's Add to Home Screen steps;
+  pull to refresh only in the installed app and only on the tab screens, so
+  a pull can never discard a lesson or an exercise in progress; haptics are
+  Android-only by platform and skipped under reduced motion. Not done:
+  iOS splash images (one PNG per device size on every page; the cream
+  background colour already avoids a white flash), and orientation lock
+  beyond the manifest's `portrait`.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English
