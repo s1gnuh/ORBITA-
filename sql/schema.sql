@@ -7,6 +7,9 @@ create extension if not exists pgcrypto;
 -- ---------------------------------------------------------------------------
 -- Helper functions
 -- ---------------------------------------------------------------------------
+-- Only the table-independent one lives here. The policy helpers query tables,
+-- and a `language sql` body is validated the moment it is created, so they are
+-- defined further down once those tables exist.
 
 -- Keeps updated_at honest without trusting the client.
 create or replace function public.set_updated_at()
@@ -17,39 +20,6 @@ begin
   new.updated_at = now();
   return new;
 end;
-$$;
-
--- Role check used by almost every policy. SECURITY DEFINER so that reading
--- profiles.role here does not re-enter the policies on profiles, which would
--- recurse infinitely.
-create or replace function public.is_admin()
-returns boolean
-language sql
-security definer
-set search_path = public
-stable
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role = 'admin'
-  );
-$$;
-
--- True when the current user is enrolled in the course that owns this lesson.
-create or replace function public.is_enrolled_in_lesson(p_lesson_id uuid)
-returns boolean
-language sql
-security definer
-set search_path = public
-stable
-as $$
-  select exists (
-    select 1
-    from public.lessons l
-    join public.course_modules m on m.id = l.module_id
-    join public.course_enrollments e on e.course_id = m.course_id
-    where l.id = p_lesson_id and e.student_id = auth.uid()
-  );
 $$;
 
 -- ---------------------------------------------------------------------------
@@ -307,6 +277,45 @@ create table if not exists public.bookmarks (
   created_at timestamptz not null default now(),
   unique (student_id, lesson_id)
 );
+
+-- ---------------------------------------------------------------------------
+-- Policy helper functions
+-- ---------------------------------------------------------------------------
+-- Defined after the tables they read, because a `language sql` body is parsed
+-- and checked at creation time. Both are used throughout sql/policies.sql.
+
+-- Role check used by almost every policy. SECURITY DEFINER so that reading
+-- profiles.role here does not re-enter the policies on profiles, which would
+-- recurse infinitely.
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
+-- True when the current user is enrolled in the course that owns this lesson.
+create or replace function public.is_enrolled_in_lesson(p_lesson_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1
+    from public.lessons l
+    join public.course_modules m on m.id = l.module_id
+    join public.course_enrollments e on e.course_id = m.course_id
+    where l.id = p_lesson_id and e.student_id = auth.uid()
+  );
+$$;
 
 -- ---------------------------------------------------------------------------
 -- Indexes
