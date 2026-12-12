@@ -208,7 +208,8 @@ bottom sheets as on a phone. Fixed bars align to the column through
 text-selectable and suppress the long-press link preview (lesson text stays
 selectable), light haptics on rating a card and submitting an exercise,
 pull to refresh on the four tab screens when installed, an install card in
-Profile, and the landing page trimmed to a welcome screen when installed.
+Profile, the landing page trimmed to a welcome screen when installed, and
+iOS launch screens for every current iPhone and iPad size.
 
 ## 10. Security and PWA
 
@@ -300,7 +301,7 @@ _Last updated: 2026-12-12_
 - **Phone-app pass (2026-12-12, user: "thiên về ứng dụng điện thoại hơn là
   web"):** desktop sidebar removed; wide screens show the centred app column;
   app behaviour items in §9 (`js/native.js`). Width × theme audit clean;
-  pull to refresh checked with real touch events. Service worker v5.
+  pull to refresh checked with real touch events. Service worker v6 (v6: iOS launch screens).
 - **Premium UI pass (2026-12-12, user's master brief):** sage palette,
   Manrope + Inter, dark mode, landing page, password reset, confirmation
   sheet, search, expandable outline, vocabulary highlighting; see §13.
@@ -355,6 +356,9 @@ _Last updated: 2026-12-12_
       Get the app shows Install (Chrome/Edge/Android) or the two Safari steps
       (iPhone/iPad) and disappears once installed; in the installed app,
       pulling Home down from the top reloads it, while a lesson does not.
+      On an iPhone, add ORBITA to the Home Screen (after this deploy; an
+      earlier install keeps its old blank start) and open it: the sage mark
+      on cream appears while it loads, on a dark background in Dark Mode.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
@@ -573,9 +577,21 @@ _Last updated: 2026-12-12_
   pull to refresh only in the installed app and only on the tab screens, so
   a pull can never discard a lesson or an exercise in progress; haptics are
   Android-only by platform and skipped under reduced motion. Not done:
-  iOS splash images (one PNG per device size on every page; the cream
-  background colour already avoids a white flash), and orientation lock
-  beyond the manifest's `portrait`.
+  orientation lock beyond the manifest's `portrait`.
+
+- **2026-12-12** — iOS launch screens added (user request). 22 portrait
+  device sizes (iPhone SE 1st gen to iPhone 17 Pro Max and iPhone Air, iPad
+  mini to iPad Pro 13" M4) × light/dark by the phone's appearance setting =
+  44 PNGs in `assets/brand/splash/`, the mark centred on `--canvas`.
+  `tools/make-icons.mjs` draws them and rewrites the `<link
+  rel="apple-touch-startup-image">` block between the
+  `ios-launch-screens` markers in every page; never edit that block by hand.
+  _Why every page:_ iOS reads the links from whichever page is added to the
+  Home Screen. Not precached (852 KB, only read at install). Landscape is
+  left out; an iPad held sideways shows the plain background colour. The
+  splash follows the phone's appearance, not the in-app theme choice,
+  because iOS picks it before any page code runs. A new device size means
+  adding one row to `DEVICES` and rerunning the tool.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

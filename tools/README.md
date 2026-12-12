@@ -10,6 +10,13 @@ Writes every file in `assets/brand/`. Because `/assets/` is served as
 immutable, a changed icon needs a new file name (and the references in the
 pages, `manifest.json` and `service-worker.js` updated with it).
 
+It also draws the iOS launch screens into `assets/brand/splash/` (one per
+device size in `DEVICES`, light and dark) and rewrites the
+`apple-touch-startup-image` links between the `ios-launch-screens` markers
+in `index.html` and every file in `pages/`. To support a new iPhone or iPad,
+add its CSS size and pixel ratio to `DEVICES` and rerun. Running it again
+without changes leaves every file byte-identical.
+
 ## Vendored supabase-js
 
 `assets/vendor/supabase-js-<version>.js` is supabase-js bundled into one ES

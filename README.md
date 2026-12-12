@@ -100,7 +100,7 @@ manifest.json           Web App Manifest
 service-worker.js       app shell cache and update flow
 vercel.json             security headers, CSP, caching rules
 assets/
-  brand/                generated app icons (tools/make-icons.mjs)
+  brand/                generated app icons and iOS launch screens (tools/make-icons.mjs)
   fonts/                Inter and Manrope, self-hosted (SIL OFL)
   vendor/               supabase-js bundled as one ES module
 css/

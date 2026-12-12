@@ -99,7 +99,7 @@ manifest.json           Web App Manifest
 service-worker.js       cache khung ứng dụng và luồng cập nhật
 vercel.json             header bảo mật, CSP, quy tắc cache
 assets/
-  brand/                icon ứng dụng (sinh bởi tools/make-icons.mjs)
+  brand/                icon ứng dụng và ảnh khởi động iOS (sinh bởi tools/make-icons.mjs)
   fonts/                Inter và Manrope, tự host (SIL OFL)
   vendor/               supabase-js đóng gói thành một ES module
 css/
