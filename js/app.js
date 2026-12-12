@@ -16,6 +16,7 @@ import {
   signOut,
 } from './auth.js';
 import { renderNav, initBackButton } from './navigation.js';
+import { initAdmin } from './admin.js';
 import {
   qs, el, clear, emptyState, setMessage, setBusy, initials, formatDate,
 } from './utils.js';
@@ -243,107 +244,6 @@ async function initProfile() {
   qs('#sign-out')?.addEventListener('click', () => signOut());
 }
 
-/* --- Administration ----------------------------------------------------- */
-
-async function initAdmin() {
-  const { profile } = await requireAuth({ role: 'admin' });
-  renderNav({ variant: 'admin' });
-
-  await Promise.all([loadAdminCounts(), loadAdminStudents(profile)]);
-}
-
-async function loadAdminCounts() {
-  const targets = {
-    students: qs('#count-students'),
-    courses: qs('#count-courses'),
-    lessons: qs('#count-lessons'),
-  };
-
-  const queries = [
-    ['students', supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'student')],
-    ['courses', supabase.from('courses').select('id', { count: 'exact', head: true })],
-    ['lessons', supabase.from('lessons').select('id', { count: 'exact', head: true })],
-  ];
-
-  for (const [key, query] of queries) {
-    const { count, error } = await query;
-    if (targets[key]) targets[key].textContent = error ? '—' : String(count ?? 0);
-  }
-}
-
-async function loadAdminStudents(currentProfile) {
-  const list = qs('#student-list');
-  const message = qs('#admin-message');
-  if (!list) return;
-
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role, status, created_at')
-    .order('created_at', { ascending: false });
-
-  clear(list);
-
-  if (error) {
-    list.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
-    return;
-  }
-
-  if (!data.length) {
-    emptyState(list, { title: 'No accounts yet', text: 'Accounts appear here after people register.' });
-    return;
-  }
-
-  for (const student of data) {
-    const isSelf = student.id === currentProfile.id;
-    const suspended = student.status === 'suspended';
-
-    const statusButton = el('button', {
-      className: `btn btn--sm ${suspended ? 'btn--secondary' : 'btn--danger'}`,
-      text: suspended ? 'Activate' : 'Suspend',
-      attrs: { type: 'button', ...(isSelf ? { disabled: true } : {}) },
-    });
-
-    statusButton.addEventListener('click', async () => {
-      setBusy(statusButton, true, '…');
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ status: suspended ? 'active' : 'suspended' })
-        .eq('id', student.id);
-      setBusy(statusButton, false);
-
-      if (updateError) {
-        setMessage(message, describeError(updateError));
-        return;
-      }
-      setMessage(message, '');
-      await loadAdminStudents(currentProfile);
-    });
-
-    list.append(
-      el('div', {
-        className: 'row',
-        children: [
-          el('div', {
-            className: 'row__body',
-            children: [
-              el('p', { className: 'row__title', text: student.full_name || student.email }),
-              el('p', {
-                className: 'row__sub',
-                text: `${student.email} · joined ${formatDate(student.created_at)}`,
-              }),
-            ],
-          }),
-          el('span', {
-            className: `badge${suspended ? ' badge--danger' : ''}`,
-            text: student.role === 'admin' ? 'Admin' : suspended ? 'Suspended' : 'Student',
-          }),
-          statusButton,
-        ],
-      }),
-    );
-  }
-}
-
 /* --- Router ------------------------------------------------------------- */
 
 const PAGES = {
@@ -353,7 +253,7 @@ const PAGES = {
   explore: initExplore,
   'my-learning': initMyLearning,
   profile: initProfile,
-  'admin-overview': initAdmin,
+  admin: initAdmin,
 };
 
 async function boot() {

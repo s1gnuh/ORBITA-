@@ -83,6 +83,14 @@ export function formatDuration(minutes) {
   return mins ? `${hours} h ${mins} min` : `${hours} h`;
 }
 
+export function formatBytes(bytes) {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size <= 0) return '';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export function percent(done, total) {
   if (!total) return 0;
   return Math.round((done / total) * 100);

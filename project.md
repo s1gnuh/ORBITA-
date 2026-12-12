@@ -210,13 +210,16 @@ downloaded and cached.
 
 Complete and test each phase before starting the next.
 
-- [~] **Phase 1 — Foundation.** Written: project structure, design tokens,
-      mobile UI shell with the four-section nav, Supabase client, full schema,
-      RLS policies, level seed, auth and role gating, admin overview and
-      account management. Outstanding: run the three SQL files against the
-      Supabase project, promote the first admin, then verify in a browser.
-- [ ] **Phase 2 — Content management.** Levels, courses, modules, lessons,
-      material uploads.
+- [x] **Phase 1 — Foundation.** Project structure, design tokens, mobile UI
+      shell with the four-section nav, Supabase client, full schema, RLS
+      policies, level seed, auth and role gating, admin overview and account
+      management. SQL applied, first admin promoted, all eight browser checks
+      passed on the Vercel deployment (2026-12-12).
+- [~] **Phase 2 — Content management.** Written in `js/admin.js`: level
+      editing, course CRUD with cover upload, module and lesson CRUD with
+      up/down reordering, lesson content editor, lesson file uploads (image,
+      PDF, audio) with titles and audio transcripts, cascading deletes that
+      also clean Storage. Outstanding: browser verification.
 - [ ] **Phase 3 — Learning experience.** Course catalog, enrollment, lesson
       viewer, vocabulary flashcards, grammar, reading and listening.
 - [ ] **Phase 4 — Assessment and progress.** Exercises, tests, auto-grading,
@@ -252,16 +255,23 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-12_
 
-- **Phase:** 1, code written but unverified. Next action is to apply
-  `sql/schema.sql`, `sql/policies.sql` and `sql/seed.sql` in the Supabase SQL
-  editor, register an account, promote it to admin, then walk the app.
+- **Phase:** 1 done and verified. 2 written, awaiting browser verification
+  (checklist below). Phase 3 starts once that passes.
+- **Phase 2 checklist:** create a course as a draft; upload, replace and remove
+  a cover; add two modules and reorder them; add lessons, edit content, publish
+  one; upload an image, a PDF and an MP3 and open each; add a transcript to the
+  audio; rename a level; delete a lesson, a module, then the course, and
+  confirm the files are gone from both Storage buckets.
+- **Known gap:** Explore and Home link to `pages/course.html`, which Phase 3
+  builds. A published course therefore 404s for students until then.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`.
 - **Commits:** `dd27b6a` gitignore + design references, `92766cc` project
   context files. Both pushed; local and remote are in sync.
 - **Code:** `index.html`; `pages/` login, register, dashboard, explore,
   my-learning, profile, admin; `css/` five layers; `js/` config, supabase,
-  utils, auth, navigation, app; `sql/` schema, policies, seed; `vercel.json`.
+  utils, auth, navigation, app, admin; `sql/` schema, policies, seed;
+  `vercel.json`, `.vercelignore`.
 - **Supabase:** project created, ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key wired into
   `js/config.js`. **The SQL has not been run yet** — no tables exist, so every
@@ -327,6 +337,25 @@ _Last updated: 2026-12-12_
   build. _Why:_ no bundler, and the spec forbids frameworks. _How to apply:_
   Phase 5 must vendor it into `assets/` so the service worker can cache the
   whole app shell.
+
+- **2026-12-12** — Administration is one page, `pages/admin.html`, whose views
+  are switched by URL hash in `js/admin.js` (`#courses`, `#course/<id>`,
+  `#lesson/<id>`, `#levels`, `#students`, `#overview`). _Why:_ the editor is
+  deeply nested, and hash views keep back/refresh working without one HTML file
+  per screen. _How to apply:_ add new admin screens as entries in `VIEWS`;
+  after an edit call `refresh()` (keeps scroll), not `route()`.
+- **2026-12-12** — Deletes remove the database row first and the Storage files
+  second, collecting paths beforehand. _Why:_ cascades do not reach Storage,
+  and this order fails safe — a stranded file is invisible, a row pointing at a
+  missing file is not.
+- **2026-12-12** — New lessons are created as drafts. _Why:_ a half-written
+  lesson must never appear inside an already published course.
+- **2026-12-12** — Uploads normalise legacy audio MIME names (`audio/x-m4a`,
+  `audio/mp3`, `audio/x-wav`) before sending. _Why:_ browsers report them for
+  common files and the bucket's allow-list would otherwise reject them.
+- **2026-12-12** — Levels are the fixed seven CEFR codes (CHECK constraint).
+  Admins rename and describe them; creating is offered only for a code that is
+  missing.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

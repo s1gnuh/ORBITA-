@@ -6,7 +6,7 @@
  */
 
 import { ROUTES } from './config.js';
-import { el, qs } from './utils.js';
+import { el, qs, qsa } from './utils.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -26,6 +26,8 @@ const ICONS = {
     'M16.4 11.4a2.8 2.8 0 1 0 0-5.6',
     'M17.6 19.8h3.6a5 5 0 0 0-3.1-4.6',
   ],
+  courses: ['M4 7.5h16V20H4V7.5Z', 'M6.5 4h11', 'M9 12h6', 'M9 15.5h4'],
+  levels: ['M4 20h16', 'M6.5 20v-4', 'M11 20v-8', 'M15.5 20V8', 'M20 20V4.5'],
 };
 
 const STUDENT_NAV = [
@@ -35,12 +37,14 @@ const STUDENT_NAV = [
   { key: 'profile', label: 'Profile', href: ROUTES.profile, icon: 'profile' },
 ];
 
-/* Administration is a separate interface, with its own navigation.
- * Content management arrives in Phase 2 and is added here then. */
+/* Administration is a separate interface with its own navigation. Leaving it
+ * is a header action, which keeps this bar to four sections like the
+ * student one. */
 const ADMIN_NAV = [
-  { key: 'admin-overview', label: 'Overview', href: `${ROUTES.admin}#overview`, icon: 'overview' },
-  { key: 'admin-students', label: 'Students', href: `${ROUTES.admin}#students`, icon: 'students' },
-  { key: 'home', label: 'Exit admin', href: ROUTES.home, icon: 'home' },
+  { key: 'admin-overview', label: 'Overview', href: '#overview', icon: 'overview' },
+  { key: 'admin-courses', label: 'Courses', href: '#courses', icon: 'courses' },
+  { key: 'admin-levels', label: 'Levels', href: '#levels', icon: 'levels' },
+  { key: 'admin-students', label: 'Students', href: '#students', icon: 'students' },
 ];
 
 function icon(name) {
@@ -57,13 +61,25 @@ function icon(name) {
   return svg;
 }
 
-function navItem({ label, href, icon: iconName }, activeKey, key) {
-  const link = el('a', {
+function navItem({ key, label, href, icon: iconName }, activeKey) {
+  return el('a', {
     className: 'bottom-nav__item',
-    attrs: { href, ...(key === activeKey ? { 'aria-current': 'page' } : {}) },
+    attrs: {
+      href,
+      'data-key': key,
+      ...(key === activeKey ? { 'aria-current': 'page' } : {}),
+    },
     children: [icon(iconName), el('span', { text: label })],
   });
-  return link;
+}
+
+/* The admin page switches views by hash without reloading, so it moves the
+ * highlight itself. */
+export function setActiveNav(key) {
+  for (const item of qsa('.bottom-nav__item')) {
+    if (item.dataset.key === key) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
 }
 
 /* Renders into <nav class="bottom-nav"> and marks the active item from
@@ -77,7 +93,7 @@ export function renderNav({ variant = 'student' } = {}) {
 
   host.setAttribute('aria-label', variant === 'admin' ? 'Administration' : 'Sections');
   for (const item of items) {
-    host.append(navItem(item, activeKey, item.key));
+    host.append(navItem(item, activeKey));
   }
 }
 
