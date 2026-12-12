@@ -1,0 +1,96 @@
+/* ORBITA — navigation
+ *
+ * The nav markup lives here rather than in each page, so the four sections stay
+ * identical everywhere. The same component is a bottom bar on a phone and a
+ * sidebar on a wide screen; responsive.css handles that switch.
+ */
+
+import { ROUTES } from './config.js';
+import { el, qs } from './utils.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/* Line icons, drawn on a 24px grid to match --bottom-nav sizing. */
+const ICONS = {
+  home: ['M3 10.2 12 3.6l9 6.6', 'M5.4 8.9V20h13.2V8.9', 'M9.8 20v-6.2h4.4V20'],
+  explore: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z', 'M15.3 8.7l-2 4.6-4.6 2 2-4.6 4.6-2Z'],
+  learning: [
+    'M4 5.2A1.2 1.2 0 0 1 5.2 4h4.3A2.5 2.5 0 0 1 12 6.5V20a2 2 0 0 0-2-2H5.2A1.2 1.2 0 0 1 4 16.8V5.2Z',
+    'M20 5.2A1.2 1.2 0 0 0 18.8 4h-4.3A2.5 2.5 0 0 0 12 6.5V20a2 2 0 0 1 2-2h4.8a1.2 1.2 0 0 0 1.2-1.2V5.2Z',
+  ],
+  profile: ['M12 11.4a3.7 3.7 0 1 0 0-7.4 3.7 3.7 0 0 0 0 7.4Z', 'M4.8 20.4a7.2 7.2 0 0 1 14.4 0'],
+  overview: ['M4 4h7v7H4V4Z', 'M13 4h7v4.6h-7V4Z', 'M13 10.6h7V20h-7v-9.4Z', 'M4 13h7v7H4v-7Z'],
+  students: [
+    'M9.2 11a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8Z',
+    'M2.8 19.8a6.4 6.4 0 0 1 12.8 0',
+    'M16.4 11.4a2.8 2.8 0 1 0 0-5.6',
+    'M17.6 19.8h3.6a5 5 0 0 0-3.1-4.6',
+  ],
+};
+
+const STUDENT_NAV = [
+  { key: 'home', label: 'Home', href: ROUTES.home, icon: 'home' },
+  { key: 'explore', label: 'Explore', href: ROUTES.explore, icon: 'explore' },
+  { key: 'my-learning', label: 'My Learning', href: ROUTES.myLearning, icon: 'learning' },
+  { key: 'profile', label: 'Profile', href: ROUTES.profile, icon: 'profile' },
+];
+
+/* Administration is a separate interface, with its own navigation.
+ * Content management arrives in Phase 2 and is added here then. */
+const ADMIN_NAV = [
+  { key: 'admin-overview', label: 'Overview', href: `${ROUTES.admin}#overview`, icon: 'overview' },
+  { key: 'admin-students', label: 'Students', href: `${ROUTES.admin}#students`, icon: 'students' },
+  { key: 'home', label: 'Exit admin', href: ROUTES.home, icon: 'home' },
+];
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  for (const d of ICONS[name] ?? []) {
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function navItem({ label, href, icon: iconName }, activeKey, key) {
+  const link = el('a', {
+    className: 'bottom-nav__item',
+    attrs: { href, ...(key === activeKey ? { 'aria-current': 'page' } : {}) },
+    children: [icon(iconName), el('span', { text: label })],
+  });
+  return link;
+}
+
+/* Renders into <nav class="bottom-nav"> and marks the active item from
+ * body[data-page]. */
+export function renderNav({ variant = 'student' } = {}) {
+  const host = qs('.bottom-nav');
+  if (!host) return;
+
+  const items = variant === 'admin' ? ADMIN_NAV : STUDENT_NAV;
+  const activeKey = document.body.dataset.page;
+
+  host.setAttribute('aria-label', variant === 'admin' ? 'Administration' : 'Sections');
+  for (const item of items) {
+    host.append(navItem(item, activeKey, item.key));
+  }
+}
+
+/* Back control for pages that sit below a section, such as a lesson. */
+export function initBackButton() {
+  const button = qs('[data-action="back"]');
+  if (!button) return;
+  button.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.assign(ROUTES.home);
+    }
+  });
+}

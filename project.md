@@ -210,8 +210,11 @@ downloaded and cached.
 
 Complete and test each phase before starting the next.
 
-- [ ] **Phase 1 — Foundation.** Project structure, brand identity, mobile-first
-      UI shell, Supabase connection, database schema, authentication, roles.
+- [~] **Phase 1 — Foundation.** Written: project structure, design tokens,
+      mobile UI shell with the four-section nav, Supabase client, full schema,
+      RLS policies, level seed, auth and role gating, admin overview and
+      account management. Outstanding: run the three SQL files against the
+      Supabase project, promote the first admin, then verify in a browser.
 - [ ] **Phase 2 — Content management.** Levels, courses, modules, lessons,
       material uploads.
 - [ ] **Phase 3 — Learning experience.** Course catalog, enrollment, lesson
@@ -249,18 +252,28 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-12_
 
-- **Phase:** none started. Next action is Phase 1 — project structure, Supabase
-  config, database schema, mobile UI foundation.
+- **Phase:** 1, code written but unverified. Next action is to apply
+  `sql/schema.sql`, `sql/policies.sql` and `sql/seed.sql` in the Supabase SQL
+  editor, register an account, promote it to admin, then walk the app.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`.
 - **Commits:** `dd27b6a` gitignore + design references, `92766cc` project
   context files. Both pushed; local and remote are in sync.
-- **Code:** no application code written yet.
-- **Supabase:** project not created; no keys available yet.
+- **Code:** `index.html`; `pages/` login, register, dashboard, explore,
+  my-learning, profile, admin; `css/` five layers; `js/` config, supabase,
+  utils, auth, navigation, app; `sql/` schema, policies, seed; `vercel.json`.
+- **Supabase:** project created, ref `vltbhkerasdfocpuhfoc`, URL
+  `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key wired into
+  `js/config.js`. **The SQL has not been run yet** — no tables exist, so every
+  page past login will error until it is applied.
+- **Verification:** JS parses, every href/src resolves, every `id` the JS looks
+  up exists, no undefined CSS token. Nothing has been exercised in a browser:
+  this session had no browser tool, and starting a local web server was denied
+  by the permission classifier.
 - **Vercel:** not connected.
-- **Working tree:** `design-reference/`, `prompt.md`, `project.md`, `CLAUDE.md`,
-  `.gitignore`. `awesome-design-md/` is a cloned upstream reference repo and is
-  gitignored.
+- **Working tree:** the files above plus `design-reference/`, `prompt.md`,
+  `project.md`, `CLAUDE.md`, `.gitignore`. `awesome-design-md/` is a cloned
+  upstream reference repo and is gitignored.
 
 ## 13. Decisions
 
@@ -271,13 +284,45 @@ _Last updated: 2026-12-12_
   since it is a separate upstream repository.
 - **2026-12-12** — `project.md` is the canonical session contract; `prompt.md`
   stays frozen as the original spec. `CLAUDE.md` only points here.
+- **2026-12-12** — Repo is renamed `ORBITA-` -> `ORBITA` (drop the trailing
+  hyphen). Rename happens in GitHub settings, then `origin` is updated locally.
+  GitHub redirects the old URL, so existing clones keep working.
+
+- **2026-12-12** — Multi-page app, not a single-page app: each screen is its own
+  HTML file under `pages/`, and `js/app.js` dispatches on `body[data-page]`.
+  _Why:_ matches the structure the spec prescribes and needs no router.
+- **2026-12-12** — Brand: warm paper canvas (`#faf8f5`), one accent — orbit blue
+  `#2e5b8a` — and Georgia-family serif headings over a system sans body.
+  _Why:_ the warm, human register asked for, and it avoids the fonts and colours
+  that read as AI-generated (Inter/Geist, violet gradients, glassmorphism).
+  _How to apply:_ never hard-code a colour or font; add a token to
+  `css/variables.css` instead. One accent per screen.
+- **2026-12-12** — Lesson rows require enrolment to read at all, not just their
+  attachments. _Why:_ `lessons.content` holds the material and RLS cannot hide a
+  single column. The catalogue therefore previews courses and module titles
+  only.
+- **2026-12-12** — `questions` and `question_options` are admin-only; students
+  get no direct read. _Why:_ they carry the correct answers. _How to apply:_
+  Phase 4 must add SECURITY DEFINER functions to serve answer-stripped
+  questions, grade a submission server-side, write the score, and reveal
+  answers only after `submitted_at` is set. Students never insert or update
+  `exercise_attempts`.
+- **2026-12-12** — Added `vocabulary_progress`, which the spec's table list
+  omits. _Why:_ the required Learned / Unlearned flashcard state has nowhere
+  else to live.
+- **2026-12-12** — A `guard_profile_privileges` trigger blocks anyone but an
+  admin from changing `role` or `status`. _Why:_ RLS is row-level, so an
+  update policy that lets students edit their own profile would otherwise let
+  them promote themselves.
+- **2026-12-12** — Database text never reaches `innerHTML`. `utils.el` sets
+  `textContent`, and lesson prose renders through `renderParagraphs`.
+  _Why:_ admin-authored content would otherwise be a stored-XSS path.
+- **2026-12-12** — supabase-js loads as an ES module from a pinned jsDelivr
+  build. _Why:_ no bundler, and the spec forbids frameworks. _How to apply:_
+  Phase 5 must vendor it into `assets/` so the service worker can cache the
+  whole app shell.
 
 ### Open questions
-
-- Repo name is `ORBITA-` with a trailing hyphen. Rename on GitHub before the
-  first push, or keep as is?
-- Supabase project must be created and its URL + publishable key supplied before
-  Phase 1 can finish.
 - UI copy language: English-only interface, or Vietnamese interface with English
   learning content? Vocabulary already carries Vietnamese meanings.
 

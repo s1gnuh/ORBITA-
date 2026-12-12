@@ -1,0 +1,162 @@
+/* ORBITA — design tokens
+ *
+ * The whole visual identity lives here. Nothing else in the CSS should hard-code
+ * a colour, a radius or a font.
+ *
+ * Intent: warm paper rather than clinical white, a serif voice for headings, and
+ * exactly one accent colour that means "this is the action". Deliberately no
+ * gradients, no glass, no neon, no ultra-thin display weights.
+ */
+
+:root {
+  /* --- Surfaces ----------------------------------------------------------
+   * Warm off-white, not #fff. Long reading sessions sit on paper.
+   */
+  --canvas: #faf8f5;
+  --canvas-sunken: #f2eee8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --overlay: rgba(28, 26, 23, 0.44);
+
+  /* --- Lines ------------------------------------------------------------- */
+  --border: #e6e0d7;
+  --border-strong: #d2cabd;
+  --divider: #efeae2;
+
+  /* --- Text -------------------------------------------------------------- */
+  --ink: #1c1a17;
+  --ink-muted: #6a6358;
+  --ink-subtle: #948c7f;
+  --ink-inverse: #faf8f5;
+
+  /* --- Accent ------------------------------------------------------------
+   * Orbit blue. One action colour, used sparingly: primary buttons, active nav,
+   * links, progress fill. If two things on a screen are both this colour, one of
+   * them is wrong.
+   */
+  --accent: #2e5b8a;
+  --accent-hover: #244a70;
+  --accent-active: #1d3c5b;
+  --accent-soft: #e9f0f7;
+  --accent-border: #bed2e5;
+  --accent-ink: #ffffff;
+
+  /* --- Status ------------------------------------------------------------
+   * Muted on purpose: a wrong answer should inform, not alarm.
+   */
+  --success: #2f7351;
+  --success-soft: #e7f1ea;
+  --success-border: #bcd9c8;
+
+  --danger: #a4382e;
+  --danger-soft: #f8eae7;
+  --danger-border: #e6c3bd;
+
+  --warning: #8f6318;
+  --warning-soft: #f8f0df;
+  --warning-border: #e4d2ab;
+
+  /* --- CEFR levels -------------------------------------------------------
+   * A single hue deepening from Pre-A1 to C2, so the ramp itself reads as
+   * progress. Not seven unrelated colours.
+   */
+  --level-pre-a1: #93b0c9;
+  --level-a1: #7a9dbb;
+  --level-a2: #5f89ac;
+  --level-b1: #44739c;
+  --level-b2: #2e5b8a;
+  --level-c1: #254a71;
+  --level-c2: #1b3755;
+
+  /* --- Type --------------------------------------------------------------
+   * Serif headings give the warm, editorial, human feel. System sans for UI and
+   * body keeps it fast and avoids a webfont round-trip on a phone.
+   */
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs: 0.75rem;    /* 12 - badges, captions */
+  --text-sm: 0.8125rem;  /* 13 - helper text */
+  --text-base: 0.9375rem;/* 15 - UI default */
+  --text-md: 1rem;       /* 16 - body copy, inputs (never below 16 on mobile) */
+  --text-lg: 1.125rem;   /* 18 */
+  --text-xl: 1.3125rem;  /* 21 */
+  --text-2xl: 1.5rem;    /* 24 */
+  --text-3xl: 1.875rem;  /* 30 */
+
+  --leading-tight: 1.22;
+  --leading-snug: 1.4;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7; /* lesson prose */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --tracking-tight: -0.011em;
+  --tracking-wide: 0.02em;
+  --tracking-caps: 0.08em;
+
+  /* --- Space -------------------------------------------------------------
+   * 4px base.
+   */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* --- Radius ------------------------------------------------------------ */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* --- Elevation ---------------------------------------------------------
+   * Two steps only, warm-tinted. Shadows separate layers; they are not decoration.
+   */
+  --shadow-sm: 0 1px 2px rgba(28, 26, 23, 0.05);
+  --shadow-md: 0 2px 8px rgba(28, 26, 23, 0.07);
+  --shadow-nav: 0 -1px 0 var(--border);
+
+  /* --- Layout ------------------------------------------------------------ */
+  --content-max: 40rem;    /* reading measure */
+  --app-max: 68rem;        /* desktop shell */
+  --nav-height: 3.5rem;    /* bottom nav, excluding safe area */
+  --header-height: 3.25rem;
+  --tap-target: 2.75rem;   /* 44px floor */
+  --gutter: var(--space-4);
+
+  /* --- Motion ------------------------------------------------------------
+   * Short and functional. Anything longer feels decorative.
+   */
+  --duration-fast: 90ms;
+  --duration: 150ms;
+  --ease: cubic-bezier(0.32, 0.72, 0.3, 1);
+
+  --focus-ring: 0 0 0 3px var(--accent-border);
+
+  --z-nav: 100;
+  --z-header: 90;
+  --z-overlay: 200;
+  --z-toast: 300;
+}
+
+/* Dark mode is out of MVP scope. The tokens are grouped so it can be added
+ * later by overriding this block alone. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+  }
+}
