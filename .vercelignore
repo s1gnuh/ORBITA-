@@ -1,0 +1,7 @@
+# Kept in the repo, never served. The deployed site is only the app itself.
+sql/
+design-reference/
+awesome-design-md/
+project.md
+prompt.md
+CLAUDE.md

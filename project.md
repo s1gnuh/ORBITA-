@@ -270,7 +270,10 @@ _Last updated: 2026-12-12_
   up exists, no undefined CSS token. Nothing has been exercised in a browser:
   this session had no browser tool, and starting a local web server was denied
   by the permission classifier.
-- **Vercel:** not connected.
+- **Vercel:** live at `https://orbita-five-ecru.vercel.app`, auto-deploying
+  from `main`. `.vercelignore` keeps `sql/`, `design-reference/` and the
+  project docs out of the deployment. Supabase Auth Site URL / Redirect URLs
+  must point at this domain for signup confirmation links to work.
 - **Working tree:** the files above plus `design-reference/`, `prompt.md`,
   `project.md`, `CLAUDE.md`, `.gitignore`. `awesome-design-md/` is a cloned
   upstream reference repo and is gitignored.
