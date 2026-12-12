@@ -75,10 +75,13 @@
 
     <main class="app-main" id="profile" data-enter>
       <div class="profile-head">
-        <p class="profile-avatar" id="profile-initials" aria-hidden="true"></p>
+        <div class="profile-head__avatar" id="profile-avatar" aria-hidden="true">
+          <p class="profile-avatar" id="profile-initials"></p>
+        </div>
         <div class="profile-head__text">
           <h1 class="profile-head__name" id="profile-name">Your account</h1>
           <p class="text-muted text-sm" id="profile-email"></p>
+          <p class="profile-head__xp" id="profile-xp" hidden></p>
         </div>
       </div>
 
@@ -103,6 +106,12 @@
       <section class="section" aria-labelledby="prefs-title">
         <h2 class="section__title section__title--spaced" id="prefs-title">Preferences</h2>
         <div class="card stack stack--loose">
+          <fieldset class="field" id="goal-field" hidden>
+            <legend class="field__label">Daily goal</legend>
+            <div class="segmented segmented--four" id="goal-options"></div>
+            <p class="field__hint" id="goal-hint">XP to earn each day. A lesson is worth 20 XP, a flashcard 1 or 2.</p>
+          </fieldset>
+
           <fieldset class="field">
             <legend class="field__label">Appearance</legend>
             <div class="segmented" id="theme-options">
@@ -118,7 +127,7 @@
             <select class="select" id="new-cards" aria-describedby="new-cards-hint"></select>
             <p class="field__hint" id="new-cards-hint">How many unseen words to introduce each day. Reviews are never limited.</p>
           </div>
-          <p class="text-subtle text-sm">Preferences are saved on this device.</p>
+          <p class="text-subtle text-sm">Appearance and new cards are saved on this device; your daily goal is saved to your account.</p>
         </div>
       </section>
 

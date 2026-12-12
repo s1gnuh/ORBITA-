@@ -39,7 +39,10 @@ Never violate these. If a request appears to conflict with one, stop and ask.
 - **No social features.** No feeds, comments, friends, sharing.
 - **No payments.** No subscriptions, billing, or paywalls.
 - **No unnecessary gamification.** No streaks, badges, XP, leaderboards, or
-  confetti unless explicitly approved.
+  confetti unless explicitly approved. _Approved 2026-12-12 (see §13):_ XP,
+  streaks, daily goal, daily missions, personal Orbit levels, badges and
+  milestone celebrations, all computed from real activity. Leaderboards stay
+  out (they are social).
 - **No scope creep.** Nothing outside the MVP scope defined here without
   explicit approval.
 - **No mock functionality** where real database behavior is required. All
@@ -147,9 +150,23 @@ correct answers, assigns exercises to lessons, sets duration and passing score.
 Students must never be able to alter their own scores or read correct answers
 before submission.
 
-**Student dashboard** — welcome message, current courses, Continue Learning,
-course progress, recently accessed lessons, completed lessons, latest exam
-results. Real records only; no decorative widgets or vanity statistics.
+**Student dashboard** — time-of-day greeting with the orbit avatar and a
+daily line of encouragement, streak pill in the header, today's goal ring
+(daily XP against the student's goal), Continue Learning plus tiles for
+cards due and unfinished exercises, four daily missions, the streak card with
+this week, recently studied words, current courses, recently accessed
+lessons, completed lessons, latest exam results. Every number comes from real
+records (`learning_stats()`); without migration 003 the reward sections are
+left out and the rest works as before.
+
+**Rewards** (approved, §13) — XP (lesson 20 once, exercise 10 + score/10
+on the first submission of the day, new card 2, review 1, mission bonuses),
+daily goal (10/20/30/50, set in Profile), streak (any day with XP), Orbit
+levels (level n from 25·n·(n−1) XP), 12 badges, celebration sheet for
+milestones, toasts for the rest. My Learning shows the orbit card, the
+weekly goal (5 goal days) and achievements. Flashcard sessions end on a
+summary with the XP earned; exercises go one question at a time and the
+result shows the XP earned.
 
 **Admin dashboard** — separate interface.
 _Overview:_ total students, courses, lessons, recent activity.
@@ -168,7 +185,9 @@ Supabase PostgreSQL. Core tables:
 - **Content** — `lesson_attachments`, `vocabulary`, `grammar_topics`
 - **Assessment** — `exercises`, `questions`, `question_options`,
   `exercise_attempts`, `exercise_answers`
-- **Progress** — `lesson_progress`, `bookmarks`
+- **Progress** — `lesson_progress`, `bookmarks`, `vocabulary_progress`,
+  `learning_activity` (append-only XP log, written only by triggers and
+  `log_study_time`; migration 003)
 
 Rules: UUID primary keys; explicit foreign keys; indexes on lookup and FK
 columns; CHECK constraints where values are enumerable; `created_at` and
@@ -182,7 +201,9 @@ file is safe to re-run. `sql/migrations/` holds changes for a database created
 before them (a fresh install already gets them from `schema.sql`). `functions.sql` holds the student-facing RPCs:
 `course_outline`, `course_lesson_counts` (catalogue lesson counts; also
 migration 002) and the assessment API (`exercise_overview`,
-`start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`).
+`start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`) and
+the rewards API (`learning_stats`, `daily_missions`, `log_study_time`, plus
+the logging triggers; also migration 003).
 
 ## 9. UI/UX
 
@@ -253,7 +274,8 @@ Complete and test each phase before starting the next.
 - [~] **Phase 4 — Assessment and progress.** Exercise intro, timed and
       untimed attempts with resume, server-side grading, result and full
       review; Home (continue, courses, recent, completed, latest results) and
-      My Learning (courses, flashcards, bookmarks).
+      My Learning (courses, flashcards, bookmarks). Rewards layer (XP,
+      goal, missions, streak, orbits, badges) on top, migration 003.
 - [~] **Phase 5 — PWA and deployment.** Manifest, service worker with
       offline fallback and update prompt, icons, vendored supabase-js, CSP.
       Phases 2–5 are code-complete; all four await the single browser test
@@ -267,7 +289,7 @@ assets/  icons/ (generated)  vendor/supabase-js-<version>.js
 css/     reset.css variables.css global.css components.css responsive.css
 js/      head.js (classic, render-blocking) app.js entry.js pwa.js native.js
          config.js supabase.js auth.js navigation.js ui.js preferences.js
-         utils.js srs.js progress.js courses.js lessons.js vocabulary.js
+         utils.js srs.js progress.js home.js gamify.js courses.js lessons.js vocabulary.js
          exercises.js profile.js admin.js admin-kit.js admin-content.js
          admin-exercises.js
 pages/   login.html register.html dashboard.html explore.html my-learning.html
@@ -292,6 +314,17 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-12_
 
+- **Waiting on the user:** run `sql/migrations/003_learning_activity.sql`
+  in the Supabase SQL Editor (it also backfills XP from existing progress).
+  Until then Home, My Learning and Profile simply hide the reward sections.
+- **Rewards pass (2026-12-12, user's post-login brief):** `js/gamify.js`
+  (stats, rewards, celebration, study-time tracking, ring/comet/week
+  pieces), `js/home.js` (new Home), My Learning progress sections, Profile
+  orbit avatar and daily goal, flashcard session progress / turn / summary,
+  exercise stepper with animated result and XP, lesson-complete pop.
+  Migration 003 tested in PGlite on both fresh and upgrade paths; jsdom
+  harness 151 checks; width × theme audit clean; light and dark
+  screenshots checked. Service worker v7.
 - **Phase:** 1 done and verified. 2–5 code-complete and committed; none of
   them has been exercised in a real browser yet. The user asked for one test
   pass at the end (see §13), so that pass is the next step.
@@ -351,6 +384,14 @@ _Last updated: 2026-12-12_
       four tabs cross-fades, opening a course or lesson slides forward, Back
       slides back; header and nav stay put. Other browsers get a short
       fade-up. With "reduce motion" on, nothing moves.
+  13. Rewards (after migration 003): Home shows the goal ring, missions,
+      streak week and the streak pill; finishing a lesson pops the button and
+      adds 20 XP; a flashcard session ends on "Session complete" with the XP
+      earned; an exercise goes one question at a time (dots jump, Enter moves
+      on) and the result shows "+N XP"; a 3-day streak or a new badge opens
+      the celebration sheet once; Profile → Daily goal changes the ring on
+      Home; My Learning shows the orbit, weekly goal and achievements. With
+      "reduce motion" on, nothing animates.
   12. Phone-app pass: on a computer every page is a centred phone column
       with the tab bar at its foot and sheets rising inside it; Profile →
       Get the app shows Install (Chrome/Edge/Android) or the two Safari steps
@@ -365,7 +406,7 @@ _Last updated: 2026-12-12_
 - **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
   `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
   `js/config.js`. schema, policies, seed, `functions.sql` and migrations
-  001 and 002 applied; first admin promoted. Migration 002 verified
+  001 and 002 applied (003 pending, see above); first admin promoted. Migration 002 verified
   2026-12-12: `course_lesson_counts` exists and refuses the anon role, as
   intended. The user reported the Auth Redirect URL
   `https://orbita-five-ecru.vercel.app/pages/reset-password.html` as added
@@ -593,6 +634,35 @@ _Last updated: 2026-12-12_
   splash follows the phone's appearance, not the in-app theme choice,
   because iOS picks it before any page code runs. A new device size means
   adding one row to `DEVICES` and rerunning the tool.
+
+- **2026-12-12** — Gamification approved (user's post-login brief; user
+  chose "full" over "light"). Keep the sage identity and add warm reward
+  colours (orange for streaks, amber for XP, green for done); a very soft
+  gradient is allowed on highlight cards only. Desktop stays the centred app
+  column (the brief's sidebar was declined). XP and streaks are recorded
+  server-side in a new `learning_activity` log (migration 003), written
+  only by triggers on lesson completion, exercise submission and flashcard
+  reviews, plus a clamped study-time RPC, so a student cannot award
+  themselves XP through the normal API. _Why a log:_ the existing tables keep
+  only the latest flashcard review and no study time, so daily missions
+  could not be counted honestly. Built the same day: badges and reward
+  events are worked out on the device (a per-device snapshot in
+  localStorage, so a celebration is shown once per device); the first
+  visit on a device sets the snapshot and celebrates nothing. Exercises
+  became one question at a time with numbered dots (all answers stay in the
+  page, so resume and the timer work as before).
+
+- **2026-12-12** — CEFR curriculum (user's second brief, queued after
+  gamification). Decisions: Course = Chapter and Module = Topic (reuse the
+  tables, rename in the UI, add a topic subject and a per-lesson skill);
+  the student picks a current CEFR level and chapters open by themselves
+  (automatic enrolment) when unlocked; the next topic unlocks when the
+  previous topic's final assessment is passed, or, if it has none, when all
+  its lessons are complete; Writing and Speaking are self-assessed only
+  (model answer shown, recordings stay on the device, nothing stored for
+  admin review). ORBITA builds the structure and admin tooling; all
+  vocabulary, passages, dialogues and audio are entered by administrators
+  (no generated content).
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

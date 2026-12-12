@@ -7,10 +7,11 @@
 
 import { supabase, describeError, coverUrl } from './supabase.js';
 import { ROUTES } from './config.js';
-import { requireAuth, isAdmin } from './auth.js';
+import { requireAuth } from './auth.js';
 import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, formatDate, percent } from './utils.js';
 import { endOfToday } from './srs.js';
+import { loadStats, orbitFor, badges, badgeTile, weekStrip, countUp } from './gamify.js';
 
 /* --- Data --------------------------------------------------------------- */
 
@@ -129,7 +130,7 @@ export function courseCover(course, className) {
   });
 }
 
-function courseProgressCard(course, progress) {
+export function courseProgressCard(course, progress) {
   const { done, total, pct, next } = summarise(course.lessons, progress);
   const target = next ?? course.lessons[0];
   const finished = total > 0 && done === total;
@@ -182,15 +183,15 @@ function courseProgressCard(course, progress) {
   });
 }
 
-function rowIcon(name, modifier) {
+export function rowIcon(name, modifier) {
   return el('span', { className: `row__icon${modifier ? ` row__icon--${modifier}` : ''}`, children: [icon(name)] });
 }
 
-function list(children) {
+export function list(children) {
   return el('div', { className: 'list', children });
 }
 
-function lessonLink(lessonId, title, sub, badge, iconName = 'learning') {
+export function lessonLink(lessonId, title, sub, badge, iconName = 'learning') {
   return el('a', {
     className: 'row row--interactive',
     attrs: { href: `${ROUTES.lesson}?id=${lessonId}` },
@@ -206,7 +207,7 @@ function lessonLink(lessonId, title, sub, badge, iconName = 'learning') {
   });
 }
 
-function resultRow(attempt) {
+export function resultRow(attempt) {
   const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
   return el('a', {
     className: 'row row--interactive',
@@ -227,7 +228,7 @@ function resultRow(attempt) {
   });
 }
 
-function section(title, body, link) {
+export function section(title, body, link) {
   return el('section', {
     className: 'section',
     children: [
@@ -243,130 +244,9 @@ function section(title, body, link) {
   });
 }
 
-/* --- Home --------------------------------------------------------------- */
+/* --- Home lives in js/home.js; this card is shared with it. ---------- */
 
-export async function initDashboard() {
-  const { profile } = await requireAuth();
-  renderNav();
-
-  const name = profile.full_name?.split(' ')[0] || 'there';
-  const hour = new Date().getHours();
-  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  qs('#greeting').textContent = `${part}, ${name}`;
-  qs('#today').textContent = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
-  qs('#admin-entry').hidden = !isAdmin(profile);
-
-  const host = qs('#dashboard');
-  try {
-    const [courses, progress, recent, attempts] = await Promise.all([
-      loadEnrolledCourses(),
-      loadProgress(),
-      supabase
-        .from('lesson_progress')
-        .select('lesson_id, status, last_viewed_at, completed_at, lessons(title, course_modules(courses(title)))')
-        .order('last_viewed_at', { ascending: false })
-        .limit(20),
-      supabase
-        .from('exercise_attempts')
-        .select('id, submitted_at, score, max_score, passed, exercises(title, kind)')
-        .not('submitted_at', 'is', null)
-        .order('submitted_at', { ascending: false })
-        .limit(5),
-    ]);
-    if (recent.error) throw recent.error;
-    if (attempts.error) throw attempts.error;
-
-    clear(host);
-
-    if (!courses.length) {
-      const empty = el('div');
-      emptyState(empty, {
-        title: 'Nothing in your orbit yet',
-        text: 'Browse the course catalogue and enrol in the level that fits you.',
-        action: { label: 'Explore courses', href: ROUTES.explore },
-      });
-      host.append(empty);
-      return;
-    }
-
-    /* Continue learning: the lesson most recently opened but not finished,
-     * otherwise the next lesson of the most recently joined course. */
-    const visible = recent.data.filter((row) => row.lessons);
-    const open = visible.find((row) => row.status !== 'completed');
-    let continueCard = null;
-    if (open) {
-      continueCard = continueBlock(open.lesson_id, open.lessons.title, open.lessons.course_modules?.courses?.title);
-    } else {
-      const withNext = courses.map((course) => ({ course, next: summarise(course.lessons, progress).next })).find((c) => c.next);
-      if (withNext) continueCard = continueBlock(withNext.next.id, withNext.next.title, withNext.course.title);
-    }
-    if (continueCard) host.append(continueCard);
-
-    host.append(
-      section(
-        'Your courses',
-        el('div', { className: 'stack card-grid', children: courses.slice(0, 4).map((c) => courseProgressCard(c, progress)) }),
-        courses.length > 4 ? { label: 'All courses', href: ROUTES.myLearning } : null,
-      ),
-    );
-
-    const recentRows = visible.slice(0, 5);
-    if (recentRows.length) {
-      host.append(
-        section(
-          'Recently opened',
-          list(
-            recentRows.map((row) =>
-              lessonLink(
-                row.lesson_id,
-                row.lessons.title,
-                `${row.lessons.course_modules?.courses?.title ?? ''} · ${formatDate(row.last_viewed_at)}`,
-                null,
-                row.status === 'completed' ? 'check' : 'learning',
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    /* Counted against the published lessons of enrolled courses, so a lesson
-     * that was later unpublished does not inflate the number. */
-    const lessonTitles = new Map(courses.flatMap((course) => course.lessons.map((l) => [l.id, l.title])));
-    const completed = [...progress.values()].filter(
-      (row) => row.status === 'completed' && lessonTitles.has(row.lesson_id),
-    );
-    const latestCompleted = [...completed]
-      .sort((a, b) => String(b.completed_at).localeCompare(String(a.completed_at)))
-      .slice(0, 3);
-    host.append(
-      section(
-        `Completed lessons · ${completed.length}`,
-        latestCompleted.length
-          ? list(
-              latestCompleted.map((row) =>
-                lessonLink(row.lesson_id, lessonTitles.get(row.lesson_id), `Completed ${formatDate(row.completed_at)}`, null, 'check'),
-              ),
-            )
-          : el('p', { className: 'text-muted text-sm', text: 'Mark a lesson complete when you finish it and it will show here.' }),
-      ),
-    );
-
-    host.append(
-      section(
-        'Latest results',
-        attempts.data.length
-          ? list(attempts.data.map(resultRow))
-          : el('p', { className: 'text-muted text-sm', text: 'Exercise and test scores will appear here.' }),
-      ),
-    );
-  } catch (error) {
-    clear(host);
-    host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
-  }
-}
-
-function continueBlock(lessonId, lessonTitle, courseTitle) {
+export function continueBlock(lessonId, lessonTitle, courseTitle) {
   return el('a', {
     className: 'continue-card section',
     attrs: { href: `${ROUTES.lesson}?id=${lessonId}`, 'aria-label': `Continue learning: ${lessonTitle}` },
@@ -387,12 +267,12 @@ function continueBlock(lessonId, lessonTitle, courseTitle) {
 /* --- My Learning -------------------------------------------------------- */
 
 export async function initMyLearning() {
-  await requireAuth();
+  const { profile } = await requireAuth();
   renderNav();
 
   const host = qs('#my-learning');
   try {
-    const [courses, progress, bookmarks, vocabulary, started, due] = await Promise.all([
+    const [courses, progress, bookmarks, vocabulary, started, due, stats] = await Promise.all([
       loadEnrolledCourses(),
       loadProgress(),
       supabase
@@ -407,10 +287,12 @@ export async function initMyLearning() {
         .select('id', { count: 'exact', head: true })
         .neq('state', 'new')
         .lte('due_at', endOfToday().toISOString()),
+      loadStats(profile.id),
     ]);
     for (const result of [bookmarks, vocabulary, started, due]) if (result.error) throw result.error;
 
     clear(host);
+    if (stats) host.append(...progressSections(stats));
 
     if (!courses.length) {
       const empty = el('div');
@@ -476,4 +358,87 @@ export async function initMyLearning() {
     clear(host);
     host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
   }
+}
+
+/* --- My Learning: progress and achievements -------------------------------
+ * Orbit level, the numbers behind it, this week against the weekly goal
+ * (the daily goal reached on five days), and every badge with its progress.
+ */
+const WEEKLY_GOAL_DAYS = 5;
+
+function statBox(value, label) {
+  const number = el('p', { className: 'stat__value' });
+  countUp(number, value);
+  return el('div', { className: 'stat', children: [number, el('p', { className: 'stat__label', text: label })] });
+}
+
+function progressSections(stats) {
+  const orbit = orbitFor(stats.total_xp);
+  const goal = Number(stats.daily_goal) || 20;
+  const goalDays = (stats.week ?? []).filter((day) => Number(day.xp) >= goal).length;
+  const earned = badges(stats);
+  const total = el('span', { className: 'orbit-card__xp' });
+  countUp(total, stats.total_xp, { suffix: ' XP' });
+
+  const orbitCard = el('section', {
+    className: 'card orbit-card section',
+    attrs: { id: 'progress', 'aria-labelledby': 'orbit-title' },
+    children: [
+      el('div', {
+        className: 'orbit-card__head',
+        children: [
+          el('span', { className: 'orbit-card__medal', attrs: { 'aria-hidden': 'true' }, text: String(orbit.level) }),
+          el('div', {
+            className: 'orbit-card__summary',
+            children: [
+              el('h2', { className: 'orbit-card__title', text: `Orbit ${orbit.level}`, attrs: { id: 'orbit-title' } }),
+              total,
+            ],
+          }),
+        ],
+      }),
+      progressBar(orbit.pct, `Progress to Orbit ${orbit.level + 1}`),
+      el('p', { className: 'text-muted text-sm', text: `${orbit.next - Math.max(0, Number(stats.total_xp) || 0)} XP to Orbit ${orbit.level + 1}` }),
+      el('div', {
+        className: 'stat-row stat-row--four',
+        children: [
+          statBox(stats.streak, 'Day streak'),
+          statBox(stats.best_streak, 'Best streak'),
+          statBox(stats.cards_learned, 'Words learned'),
+          statBox(stats.lessons_completed, 'Lessons done'),
+        ],
+      }),
+    ],
+  });
+
+  const weekly = section(
+    'Weekly goal',
+    el('div', {
+      className: 'card stack',
+      children: [
+        el('p', {
+          className: 'weekly__text',
+          children: [
+            el('strong', { text: `${Math.min(goalDays, WEEKLY_GOAL_DAYS)} of ${WEEKLY_GOAL_DAYS} days` }),
+            el('span', { className: 'text-muted', text: ` with your daily goal of ${goal} XP reached` }),
+          ],
+        }),
+        weekStrip(stats.week, stats.today, goal),
+        goalDays >= WEEKLY_GOAL_DAYS
+          ? el('p', { className: 'alert alert--success', text: 'Weekly goal complete. Great consistency.' })
+          : el('p', { className: 'text-subtle text-sm', text: `${stats.minutes_total} minutes studied in total. Change your daily goal in Profile.` }),
+      ],
+    }),
+  );
+
+  const achievements = section(
+    `Achievements · ${earned.filter((b) => b.earned).length} of ${earned.length}`,
+    el('ul', {
+      className: 'badge-grid plain-list',
+      attrs: { role: 'list' },
+      children: [...earned].sort((a, b) => Number(b.earned) - Number(a.earned)).map(badgeTile),
+    }),
+  );
+
+  return [orbitCard, weekly, achievements];
 }

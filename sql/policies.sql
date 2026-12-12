@@ -49,6 +49,7 @@ alter table public.exercise_attempts   enable row level security;
 alter table public.exercise_answers    enable row level security;
 alter table public.lesson_progress     enable row level security;
 alter table public.bookmarks           enable row level security;
+alter table public.learning_activity   enable row level security;
 
 -- ---------------------------------------------------------------------------
 -- profiles
@@ -341,6 +342,14 @@ create policy bookmarks_own on public.bookmarks
 drop policy if exists bookmarks_select_admin on public.bookmarks;
 create policy bookmarks_select_admin on public.bookmarks
   for select to authenticated using (public.is_admin());
+
+-- XP and streak history. Read-only for students: only the triggers and
+-- log_study_time() in sql/functions.sql write it, so no insert, update or
+-- delete policy exists.
+drop policy if exists activity_select_own on public.learning_activity;
+create policy activity_select_own on public.learning_activity
+  for select to authenticated
+  using (student_id = auth.uid() or public.is_admin());
 
 -- ---------------------------------------------------------------------------
 -- Storage

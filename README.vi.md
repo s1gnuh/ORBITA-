@@ -29,7 +29,8 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 - **Supabase lo phần backend.** PostgreSQL, Auth, Storage, và Row Level Security trên mọi bảng.
 - **Ưu tiên ứng dụng điện thoại.** Thanh tab dưới cùng, bảng trượt từ dưới lên (bottom sheet), kéo để làm mới, rung nhẹ khi thao tác. Trên máy tính bảng hay máy tính, app vẫn giữ nguyên dạng điện thoại trong một cột ở giữa màn hình thay vì biến thành website.
 - **Cài đặt được, chạy nhanh.** Service worker lưu sẵn khung ứng dụng (app shell). App chạy toàn màn hình từ màn hình chính trên Android, iOS và máy tính; mục Profile → *Get the app* hướng dẫn cài đặt.
-- **Nội dung là trọng tâm.** Không có tính năng AI, mạng xã hội, thanh toán, chuỗi ngày học hay huy hiệu. App truyền tải bài học và ghi nhận tiến độ thật.
+- **Nội dung là trọng tâm.** Không có tính năng AI, mạng xã hội hay thanh toán. App truyền tải bài học và ghi nhận tiến độ thật.
+- **Động lực từ việc học thật.** XP, mục tiêu hằng ngày, nhiệm vụ hằng ngày, chuỗi ngày học, cấp Orbit và huy hiệu, tất cả được máy chủ tính từ bài học, bài tập và flashcard thực sự đã làm.
 
 ## Tính năng
 
@@ -42,7 +43,7 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 | **Trình đọc bài học** | Nội dung bài (từ vựng của bài được tô sáng ngay trong văn bản), hình ảnh, trình phát audio kèm transcript mở rộng được, và PDF mở qua liên kết ký tạm thời. Ngoài ra có từ vựng kèm phát âm, chủ đề ngữ pháp, bài tập liên quan, *Đánh dấu hoàn thành*, bookmark và chuyển bài trước/sau. |
 | **Flashcards** | Lặp lại ngắt quãng theo kiểu Anki. Bộ thẻ có thể là một bài học, một khoá học hoặc toàn bộ từ vựng. Mỗi bộ hiển thị số thẻ *New · Learning · To review* (mới · đang học · cần ôn); lật thẻ xong thì tự đánh giá *Again / Hard / Good / Easy*, mỗi mức ghi sẵn lần ôn tiếp theo. Chạm vào thẻ để lật; có phím tắt. |
 | **Bài tập & kiểm tra** | Năm dạng câu hỏi: trắc nghiệm, đúng/sai, điền vào chỗ trống, nối, trả lời ngắn. Thanh tiến độ đếm số câu đã làm, nộp bài luôn có hộp thoại xác nhận, bài có giờ tự nộp khi hết giờ, câu trả lời không mất khi tải lại trang. Kết quả kèm phần xem lại đáp án và giải thích. |
-| **Trang chủ** | Học tiếp, tiến độ khoá học, bài vừa mở, bài đã hoàn thành và kết quả gần nhất. Mọi con số đều lấy từ dữ liệu thật. |
+| **Trang chủ** | Lời chào, vòng mục tiêu hôm nay, học tiếp, thẻ đến hạn và bài tập dở dang, nhiệm vụ hằng ngày, chuỗi ngày học trong tuần, từ vừa học, tiến độ khoá học, bài vừa mở và đã hoàn thành, kết quả gần nhất. Mọi con số đều lấy từ dữ liệu thật. |
 | **My Learning** | Khoá học đã ghi danh, số flashcard đến hạn hôm nay, bài học đã bookmark. |
 | **Tài khoản** | Đăng nhập, đăng ký và đặt lại mật khẩu qua email, báo lỗi ngay tại ô nhập, nút hiện/ẩn mật khẩu. Trang Profile có tên, giao diện sáng / tối / theo hệ thống và số flashcard mới mỗi ngày. |
 
@@ -151,7 +152,7 @@ Mỗi file đều chạy lại được an toàn.
 | 1 | `sql/schema.sql` | Bảng, index, trigger, bucket lưu trữ |
 | 2 | `sql/policies.sql` | Quyền, Row Level Security, chính sách lưu trữ |
 | 3 | `sql/seed.sql` | Bảy cấp độ CEFR |
-| 4 | `sql/functions.sql` | Dàn bài khoá học và API đánh giá |
+| 4 | `sql/functions.sql` | Dàn bài khoá học, API đánh giá và API phần thưởng |
 
 Với cơ sở dữ liệu tạo trước một thay đổi về sau, chạy thêm các file trong
 `sql/migrations/` theo thứ tự số. Cài mới thì không cần.

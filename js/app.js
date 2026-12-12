@@ -8,7 +8,8 @@
 import { describeError } from './supabase.js';
 import { redirectIfSignedIn, initLoginForm, initRegisterForm, initForgotForm, initResetForm } from './auth.js';
 import { initBackButton } from './navigation.js';
-import { initDashboard, initMyLearning } from './progress.js';
+import { initMyLearning } from './progress.js';
+import { initDashboard } from './home.js';
 import { initExplore, initCourse } from './courses.js';
 import { initLesson } from './lessons.js';
 import { initVocabulary } from './vocabulary.js';

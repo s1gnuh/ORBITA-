@@ -35,6 +35,11 @@ create table if not exists public.profiles (
   role        text not null default 'student' check (role in ('admin', 'student')),
   status      text not null default 'active'  check (status in ('active', 'suspended')),
   avatar_path text,
+  -- the student's daily XP target and device time zone (migration 003)
+  daily_goal_xp smallint not null default 20
+                constraint profiles_daily_goal_xp_check check (daily_goal_xp in (10, 20, 30, 50)),
+  time_zone   text not null default 'UTC'
+                constraint profiles_time_zone_check check (char_length(time_zone) between 1 and 64),
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
@@ -289,6 +294,23 @@ create table if not exists public.bookmarks (
   unique (student_id, lesson_id)
 );
 
+-- Everything that earns XP, written only by database triggers and
+-- log_study_time() in sql/functions.sql (migration 003). Append-only, so it
+-- has created_at but no updated_at. source_id is the lesson, exercise or
+-- word; amount is 1 for a card, the score percentage for an exercise, and
+-- seconds for study time.
+create table if not exists public.learning_activity (
+  id          uuid primary key default gen_random_uuid(),
+  student_id  uuid not null references public.profiles (id) on delete cascade,
+  kind        text not null check (kind in (
+                'lesson_completed', 'exercise_submitted', 'card_new', 'card_review', 'study_time')),
+  source_id   uuid,
+  xp          integer not null default 0 check (xp between 0 and 100),
+  amount      integer not null default 1 check (amount >= 0),
+  occurred_at timestamptz not null default now(),
+  created_at  timestamptz not null default now()
+);
+
 -- ---------------------------------------------------------------------------
 -- Policy helper functions
 -- ---------------------------------------------------------------------------
@@ -355,6 +377,11 @@ create index if not exists idx_answers_attempt              on public.exercise_a
 create index if not exists idx_lesson_progress_student      on public.lesson_progress (student_id, last_viewed_at desc);
 create index if not exists idx_lesson_progress_lesson       on public.lesson_progress (lesson_id);
 create index if not exists idx_bookmarks_student            on public.bookmarks (student_id, created_at desc);
+create index if not exists idx_activity_student             on public.learning_activity (student_id, occurred_at desc);
+create index if not exists idx_activity_source              on public.learning_activity (student_id, kind, source_id);
+-- A lesson earns its XP once, however often it is un-ticked and ticked again.
+create unique index if not exists uq_activity_lesson
+  on public.learning_activity (student_id, source_id) where kind = 'lesson_completed';
 
 -- ---------------------------------------------------------------------------
 -- updated_at triggers

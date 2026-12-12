@@ -14,7 +14,8 @@ import { qs, el, clear, emptyState, setMessage, param, formatDate } from './util
 import { loadOutline, flattenLessons } from './courses.js';
 import { pronunciationButton } from './lessons.js';
 import { getDailyNewCards } from './preferences.js';
-import { haptic } from './ui.js';
+import { haptic, debounce } from './ui.js';
+import { loadStats, checkRewards, trackStudyTime, xpChip, cometIcon } from './gamify.js';
 import {
   RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
 } from './srs.js';
@@ -33,6 +34,7 @@ export async function initVocabulary() {
   const { session } = await requireAuth();
   host = qs('#flashcards');
   studentId = session.user.id;
+  trackStudyTime();
 
   try {
     const { words, scope } = await loadWords(param('lesson'), param('course'));
@@ -201,12 +203,19 @@ function showOverview() {
 
 function startSession() {
   let reviewsDone = 0;
+  /* XP before the session, to report what it earned at the end. */
+  const before = loadStats(studentId);
+  /* Missions and badges are announced as they happen, a moment after the
+   * last answer rather than on every card. */
+  const announce = debounce(() => checkRewards(studentId, { xpToast: false }), 1500);
+
+  const finish = () => (reviewsDone ? sessionSummary(reviewsDone, before) : showOverview());
 
   const show = () => {
     const now = new Date();
     const card = nextCard(deck, newLeft, now, { reviewsDone });
     if (!card) {
-      showOverview();
+      finish();
       return;
     }
     render(card, now);
@@ -220,12 +229,16 @@ function startSession() {
     let saving = false;
 
     const end = el('button', { className: 'btn btn--quiet btn--sm', text: 'End session', attrs: { type: 'button' } });
-    end.addEventListener('click', () => showOverview());
+    end.addEventListener('click', () => finish());
 
     /* The queue the current card came from is underlined, as in Anki. */
     const current = card.state === 'new' ? 'new' : card.state === 'review' ? 'review' : 'learning';
     const count = (variant, value) =>
       el('span', { className: `study-count study-count--${variant}${current === variant ? ' is-current' : ''}`, text: String(value) });
+    const left = counts.new + counts.learning + counts.review;
+    const share = reviewsDone + left ? reviewsDone / (reviewsDone + left) : 0;
+    const fill = el('span', { className: 'study-progress__fill' });
+    fill.style.setProperty('--share', String(share));
     const bar = el('div', {
       className: 'study-bar',
       children: [
@@ -236,6 +249,11 @@ function startSession() {
         }),
         end,
       ],
+    });
+    const progress = el('div', {
+      className: 'study-progress',
+      attrs: { role: 'progressbar', 'aria-label': 'Session progress', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(share * 100) },
+      children: [fill],
     });
 
     const back = el('div', {
@@ -279,6 +297,7 @@ function startSession() {
       tapHint.hidden = true;
       answers.hidden = false;
       cardNode.classList.remove('flashcard--tappable');
+      cardNode.classList.add('flashcard--revealed');
       answers.querySelector('.rate--good')?.focus({ preventScroll: true });
     };
     reveal.addEventListener('click', doReveal);
@@ -317,6 +336,7 @@ function startSession() {
       Object.assign(card, updated);
       if (wasNew) newLeft = Math.max(0, newLeft - 1);
       reviewsDone += 1;
+      announce();
       show();
     }
 
@@ -337,7 +357,7 @@ function startSession() {
     /* The whole card is a tap target until it is turned over; the Show
      * answer button stays for keyboard and switch users. */
     const cardNode = el('article', {
-      className: 'flashcard flashcard--tappable',
+      className: 'flashcard flashcard--tappable flashcard--enter',
       children: [
           el('div', {
             className: 'flashcard__top',
@@ -362,6 +382,7 @@ function startSession() {
     clear(host);
     host.append(
       bar,
+      progress,
       cardNode,
       message,
       el('div', { className: 'study-actions', children: [reveal, answers] }),
@@ -370,4 +391,39 @@ function startSession() {
   }
 
   show();
+}
+
+/* --- Session summary -------------------------------------------------------
+ * How many cards were studied and the XP the session earned, read back from
+ * the server (cards, plus any mission bonus they completed). */
+async function sessionSummary(studied, beforePromise) {
+  setKeys(null);
+  const xpHost = el('p', { className: 'session-summary__xp', attrs: { 'aria-live': 'polite' } });
+  const back = el('button', { className: 'btn btn--primary btn--block', text: 'Back to the deck', attrs: { type: 'button' } });
+  back.addEventListener('click', () => showOverview());
+
+  clear(host);
+  host.append(
+    el('section', {
+      className: 'session-summary card',
+      attrs: { 'aria-labelledby': 'session-summary-title' },
+      children: [
+        el('span', { className: 'session-summary__mark', attrs: { 'aria-hidden': 'true' }, children: [cometIcon(true)] }),
+        el('h2', { className: 'session-summary__title', text: 'Session complete', attrs: { id: 'session-summary-title' } }),
+        el('p', { className: 'session-summary__text', text: `You studied ${studied} card${studied === 1 ? '' : 's'}.` }),
+        xpHost,
+        el('div', {
+          className: 'stack',
+          children: [back, el('a', { className: 'btn btn--quiet btn--block', text: 'Home', attrs: { href: ROUTES.home } })],
+        }),
+      ],
+    }),
+  );
+  back.focus({ preventScroll: true });
+
+  const [before, after] = await Promise.all([beforePromise, checkRewards(studentId, { xpToast: false }).then((r) => r.stats)]);
+  if (before && after) {
+    const gained = Math.max(0, Number(after.total_xp) - Number(before.total_xp));
+    if (gained) xpHost.append(xpChip(gained, { done: true }), el('span', { className: 'text-muted', text: ' earned this session' }));
+  }
 }

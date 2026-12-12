@@ -12,6 +12,8 @@ import { icon } from './navigation.js';
 import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param } from './utils.js';
 import { recordLessonView, setLessonComplete, levelChip } from './progress.js';
 import { loadOutline, flattenLessons } from './courses.js';
+import { checkRewards, trackStudyTime } from './gamify.js';
+import { haptic } from './ui.js';
 
 /* Signed URLs for images and audio rendered inline. An hour comfortably
  * outlasts a reading session; PDFs are signed on demand when opened. */
@@ -23,6 +25,7 @@ export async function initLesson() {
   const host = qs('#lesson');
   const id = param('id');
   const studentId = session.user.id;
+  trackStudyTime();
 
   try {
     if (!id) throw new Error('No lesson was specified.');
@@ -485,21 +488,30 @@ function completeSection(studentId, lessonId, initiallyDone) {
   };
   paint();
 
+  const section = el('section', { className: 'complete section', children: [status, message, button] });
+
   button.addEventListener('click', async () => {
     setMessage(message, '');
     setBusy(button, true, 'Saving…');
     try {
       await setLessonComplete(studentId, lessonId, !done);
       done = !done;
-      button.disabled = false;
+      setBusy(button, false);
       paint();
+      if (done) {
+        haptic(15);
+        section.classList.remove('complete--celebrate');
+        void section.offsetWidth; /* restart the animation */
+        section.classList.add('complete--celebrate');
+        checkRewards(studentId);
+      }
     } catch (error) {
       setBusy(button, false);
       setMessage(message, describeError(error));
     }
   });
 
-  return el('section', { className: 'complete section', children: [status, message, button] });
+  return section;
 }
 
 function pager(lessons, index, courseId) {

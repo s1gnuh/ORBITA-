@@ -30,7 +30,8 @@ It is built deliberately small and dependable:
 - **Supabase does the backend.** PostgreSQL, Auth, Storage, and Row Level Security on every table.
 - **A phone app first.** Bottom tab bar, bottom sheets, pull to refresh, light haptics. On a tablet or computer the same app sits in a centred phone-width column instead of turning into a website.
 - **Installable and fast.** A service worker caches the app shell. The app runs full-screen from the home screen on Android, iOS and desktop; Profile → *Get the app* offers the install.
-- **Content first.** No AI features, social feeds, payments, streaks or badges. The app delivers lessons and records real progress.
+- **Content first.** No AI features, social feeds or payments. The app delivers lessons and records real progress.
+- **Motivation from real work.** XP, a daily goal, daily missions, streaks, Orbit levels and badges, all counted on the server from lessons, exercises and flashcards actually done.
 
 ## Features
 
@@ -43,7 +44,7 @@ It is built deliberately small and dependable:
 | **Lesson reader** | Lesson text with the lesson's vocabulary highlighted in place, inline images, an audio player with expandable transcript, and PDFs opened through short-lived signed links. Also vocabulary with pronunciation, grammar topics, related exercises, *Mark complete*, bookmarks and previous/next navigation. |
 | **Flashcards** | Anki-style spaced repetition. Decks cover a lesson, a course or all vocabulary. Each deck shows *New · Learning · To review* counts; you reveal the answer, then rate recall *Again / Hard / Good / Easy*, and every rating shows its next interval. Tap the card to turn it; keyboard shortcuts are included. |
 | **Exercises & tests** | Five question types: multiple choice, true/false, fill in the blank, matching, short answer. A progress bar tracks answered questions, submitting asks for confirmation, timed attempts auto-submit at zero, and answers survive a reload. Results come with a full answer review and explanations. |
-| **Home** | Continue learning, course progress, recently opened lessons, completed lessons and latest results. Every figure comes from real records. |
+| **Home** | Greeting, today's goal ring, continue learning, cards due and unfinished exercises, daily missions, the streak week, recently studied words, course progress, recent and completed lessons, latest results. Every figure comes from real records. |
 | **My Learning** | Enrolled courses, flashcards due today, bookmarked lessons. |
 | **Account** | Sign in, register and password reset by email, with inline validation and a show-password toggle. Profile holds your name, light / dark / system theme and how many new flashcards to introduce a day. |
 
@@ -152,7 +153,7 @@ Each one is safe to re-run.
 | 1 | `sql/schema.sql` | Tables, indexes, triggers, storage buckets |
 | 2 | `sql/policies.sql` | Grants, Row Level Security, storage policies |
 | 3 | `sql/seed.sql` | The seven CEFR levels |
-| 4 | `sql/functions.sql` | Course outline and assessment API |
+| 4 | `sql/functions.sql` | Course outline, assessment and rewards API |
 
 For a database created before a later change, also run the files in
 `sql/migrations/` in numeric order. A fresh install does not need them.

@@ -6,6 +6,7 @@ import { renderNav } from './navigation.js';
 import { qs, qsa, el, setMessage, setBusy, initials } from './utils.js';
 import { toast, validateField, clearErrorsOnInput, confirmDialog } from './ui.js';
 import { installOption, onInstallChange, promptInstall } from './native.js';
+import { loadStats, orbitFor, orbitAvatar, setDailyGoal, GOAL_OPTIONS } from './gamify.js';
 import {
   getThemePreference, setThemePreference, getDailyNewCards, setDailyNewCards, NEW_CARD_OPTIONS,
 } from './preferences.js';
@@ -70,6 +71,7 @@ export async function initProfile() {
   });
 
   initInstall();
+  initProgress(profile);
 
   qs('#sign-out').addEventListener('click', async () => {
     const ok = await confirmDialog({
@@ -104,4 +106,43 @@ function initInstall() {
 
   onInstallChange(sync);
   sync();
+}
+
+/* Orbit level around the avatar and the daily goal, when XP is available
+ * (migration 003). The goal is saved to the account, so it follows the
+ * student to every device. */
+async function initProgress(profile) {
+  const stats = await loadStats(profile.id);
+  if (!stats) return;
+
+  const orbit = orbitFor(stats.total_xp);
+  const avatar = qs('#profile-avatar');
+  avatar.replaceChildren(orbitAvatar(initials(profile.full_name, profile.email), orbit));
+  const xp = qs('#profile-xp');
+  xp.textContent = `${stats.total_xp} XP · ${stats.streak}-day streak`;
+  xp.hidden = false;
+
+  const host = qs('#goal-options');
+  let current = Number(stats.daily_goal) || 20;
+  for (const option of GOAL_OPTIONS) {
+    const radio = el('input', { attrs: { type: 'radio', name: 'goal', value: option.xp, checked: option.xp === current } });
+    radio.addEventListener('change', async () => {
+      if (!radio.checked) return;
+      const previous = current;
+      current = option.xp;
+      try {
+        await setDailyGoal(profile.id, option.xp);
+        toast(`Daily goal: ${option.xp} XP`, { tone: 'success' });
+      } catch {
+        current = previous;
+        for (const other of qsa('input[name="goal"]')) other.checked = Number(other.value) === previous;
+        toast('Your goal could not be saved. Try again.', { tone: 'error' });
+      }
+    });
+    host.append(el('label', {
+      className: 'segmented__option',
+      children: [radio, el('span', { className: 'segmented__stack', children: [el('span', { text: option.label }), el('small', { text: `${option.xp} XP` })] })],
+    }));
+  }
+  qs('#goal-field').hidden = false;
 }

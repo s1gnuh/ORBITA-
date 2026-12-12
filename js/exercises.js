@@ -15,6 +15,7 @@ import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { qs, el, clear, setMessage, setBusy, formatDate, formatDuration, param } from './utils.js';
 import { confirmDialog, haptic } from './ui.js';
+import { loadStats, checkRewards, trackStudyTime, countUp, xpChip, reducedMotion } from './gamify.js';
 
 const STORE_PREFIX = 'orbita:attempt:';
 const TYPE_LABELS = {
@@ -33,6 +34,7 @@ export async function initExercise() {
 
   host = qs('#exercise');
   viewerId = session.user.id;
+  trackStudyTime();
 
   const attemptId = param('attempt');
   const exerciseId = param('id');
@@ -225,6 +227,8 @@ function runAttempt(overview, attempt) {
   const questions = attempt.questions;
   let submitting = false;
   let timer = null;
+  /* XP when the attempt opened, to show what submitting earned. */
+  const before = loadStats(viewerId);
 
   const counter = el('span', { className: 'quiz-bar__count' });
   const clock = el('span', { className: 'quiz-bar__clock', attrs: { role: 'timer', 'aria-live': 'off' } });
@@ -242,14 +246,68 @@ function runAttempt(overview, attempt) {
     const done = questions.filter((q) => isAnswered(q, answers[q.id])).length;
     counter.textContent = `${done} of ${questions.length} answered`;
     fill.style.transform = `scaleX(${questions.length ? done / questions.length : 0})`;
-    for (const q of questions) {
-      host.querySelector(`[data-question="${q.id}"]`)?.classList.toggle('question--answered', isAnswered(q, answers[q.id]));
-    }
+    questions.forEach((q, i) => {
+      const answered = isAnswered(q, answers[q.id]);
+      host.querySelector(`[data-question="${q.id}"]`)?.classList.toggle('question--answered', answered);
+      const dot = dots.querySelector(`[data-step="${i}"]`);
+      if (dot) {
+        dot.classList.toggle('is-answered', answered);
+        dot.classList.toggle('is-current', i === step);
+        dot.setAttribute('aria-label', `Question ${i + 1}${answered ? ', answered' : ''}`);
+        if (i === step) dot.setAttribute('aria-current', 'step');
+        else dot.removeAttribute('aria-current');
+      }
+    });
     return questions.length - done;
   };
 
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'alert' } });
   const submit = el('button', { className: 'btn btn--primary btn--block', text: 'Submit answers', attrs: { type: 'button' } });
+
+  /* One question at a time. Every card stays in the page (hidden ones keep
+   * their answers), the dots jump anywhere, and Submit waits on the last. */
+  const back = el('button', { className: 'btn btn--secondary', text: 'Back', attrs: { type: 'button' } });
+  const next = el('button', { className: 'btn btn--primary', text: 'Next', attrs: { type: 'button' } });
+  const dots = el('ol', {
+    className: 'steps plain-list',
+    attrs: { role: 'list', 'aria-label': 'Questions' },
+    children: questions.map((q, i) => {
+      const dot = el('button', {
+        className: 'steps__dot',
+        text: String(i + 1),
+        attrs: { type: 'button', 'data-step': i, 'aria-label': `Question ${i + 1}` },
+      });
+      dot.addEventListener('click', () => go(i));
+      return el('li', { children: [dot] });
+    }),
+  });
+  let step = Math.max(0, questions.findIndex((q) => !isAnswered(q, answers[q.id])));
+
+  function go(to, { focus = true } = {}) {
+    const from = step;
+    step = Math.min(questions.length - 1, Math.max(0, to));
+    const cards = [...host.querySelectorAll('[data-question]')];
+    cards.forEach((card, i) => {
+      card.hidden = i !== step;
+      card.classList.remove('question--from-left', 'question--from-right');
+    });
+    const card = cards[step];
+    if (card && from !== step && !reducedMotion()) {
+      void card.offsetWidth;
+      card.classList.add(step > from ? 'question--from-right' : 'question--from-left');
+    }
+    back.disabled = step === 0;
+    const last = step === questions.length - 1;
+    next.hidden = last;
+    submit.hidden = !last;
+    paintCount();
+    if (focus && card) {
+      card.querySelector('.question__prompt')?.focus({ preventScroll: true });
+      bar.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  back.addEventListener('click', () => go(step - 1));
+  next.addEventListener('click', () => { haptic(); go(step + 1); });
 
   /* Every answer is saved on this device as it changes, so a reload or a
    * lost connection never loses work. */
@@ -272,7 +330,7 @@ function runAttempt(overview, attempt) {
       url.searchParams.delete('id');
       url.searchParams.set('attempt', attempt.attempt_id);
       window.history.replaceState(null, '', url);
-      renderReview(review);
+      renderReview(review, { fresh: true, before });
       window.scrollTo(0, 0);
     } catch (error) {
       submitting = false;
@@ -302,14 +360,26 @@ function runAttempt(overview, attempt) {
   host.append(
     bar,
     el('h1', { className: 'visually-hidden', text: overview.title }),
+    dots,
     el('ol', {
-      className: 'quiz plain-list',
+      className: 'quiz quiz--stepped plain-list',
       attrs: { role: 'list' },
       children: questions.map((question, i) => questionCard(question, i, answers[question.id], update, questions.length)),
     }),
-    el('div', { className: 'stack section quiz__submit', children: [message, submit] }),
+    el('div', {
+      className: 'stack section quiz__submit',
+      children: [message, el('div', { className: 'quiz__nav', children: [back, next, submit] })],
+    }),
   );
-  paintCount();
+  /* Enter in a one-line answer moves on, as it would in a form. */
+  host.querySelector('.quiz').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'text') {
+      event.preventDefault();
+      if (step < questions.length - 1) go(step + 1);
+      else submit.focus();
+    }
+  });
+  go(step, { focus: false });
 
   if (attempt.deadline) {
     /* The server's clock decides; the offset corrects for a device clock that
@@ -408,7 +478,7 @@ function questionCard(question, index, value, update, total) {
           el('span', { className: 'question__done', text: 'Answered' }),
         ],
       }),
-      el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { id: legendId } }),
+      el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { id: legendId, tabindex: '-1' } }),
       input,
     ],
   });
@@ -420,7 +490,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const RING_RADIUS = 52;
 
 /* The percentage inside a ring whose arc is the share of marks earned. */
-function scoreRing(pct) {
+function scoreRing(pct, { animate = false } = {}) {
   const length = 2 * Math.PI * RING_RADIUS;
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 120 120');
@@ -438,10 +508,10 @@ function scoreRing(pct) {
   arc.setAttribute('stroke-dashoffset', String(length * (1 - Math.min(100, Math.max(0, pct)) / 100)));
   if (pct <= 0) arc.setAttribute('visibility', 'hidden');
   svg.append(circle('score-ring__track'), arc);
-  return el('div', {
-    className: 'score-ring',
-    children: [svg, el('p', { className: 'result__score', text: `${pct}%` })],
-  });
+  const score = el('p', { className: 'result__score', text: `${pct}%` });
+  /* The arc fills in CSS (ring-fill); the number counts up alongside it. */
+  if (animate) countUp(score, pct, { suffix: '%', duration: 900 });
+  return el('div', { className: 'score-ring', children: [svg, score] });
 }
 
 async function showReview(attemptId) {
@@ -450,19 +520,22 @@ async function showReview(attemptId) {
   renderReview(review);
 }
 
-function renderReview(review) {
+/* fresh: the student has just submitted, so the score animates in and the
+ * XP it earned is shown under it. */
+function renderReview(review, { fresh = false, before = null } = {}) {
   const { attempt, exercise, questions } = review;
   setHeader(exercise.title);
   const pct = scorePct(attempt.score, attempt.max_score);
   const ownAttempt = attempt.student_id === viewerId;
+  const xpHost = el('p', { className: 'result__xp', attrs: { 'aria-live': 'polite' } });
 
   clear(host);
   host.append(
     el('section', {
-      className: `result section${attempt.passed ? ' result--passed' : ''}`,
+      className: `result section${attempt.passed ? ' result--passed' : ''}${fresh && attempt.passed ? ' result--celebrate' : ''}`,
       children: [
         el('p', { className: 'result__eyebrow', text: `${kindLabel(exercise.kind)} result` }),
-        scoreRing(pct),
+        scoreRing(pct, { animate: fresh }),
         el('p', {
           className: 'result__detail',
           text: `${points(attempt.score)} of ${points(attempt.max_score)} points · pass mark ${exercise.passing_score}%`,
@@ -472,6 +545,7 @@ function renderReview(review) {
           text: attempt.passed ? 'Passed' : 'Not passed yet',
         }),
         el('p', { className: 'text-subtle text-sm', text: `Submitted ${formatDate(attempt.submitted_at)}` }),
+        xpHost,
       ],
     }),
     el('div', {
@@ -490,6 +564,14 @@ function renderReview(review) {
       children: questions.map(reviewCard),
     }),
   );
+
+  if (fresh && ownAttempt) {
+    if (attempt.passed) haptic(25);
+    Promise.all([before, checkRewards(viewerId, { xpToast: false })]).then(([start, { stats, xp }]) => {
+      const gained = start && stats ? Math.max(0, Number(stats.total_xp) - Number(start.total_xp)) : xp;
+      if (gained > 0) xpHost.append(xpChip(gained, { done: true }));
+    });
+  }
 }
 
 function reviewCard(question, index) {
@@ -503,8 +585,8 @@ function reviewCard(question, index) {
     wrong: ['badge--danger', answered ? 'Incorrect' : 'Not answered'],
   }[state];
 
-  return el('li', {
-    className: `card question question--${state}`,
+  const card = el('li', {
+    className: `card question question--${state} question--review`,
     children: [
       el('div', {
         className: 'question__head',
@@ -523,6 +605,10 @@ function reviewCard(question, index) {
         : null,
     ],
   });
+  /* The review cards arrive one after another (capped so long tests don't
+   * wait). */
+  card.style.setProperty('--i', String(Math.min(index, 8)));
+  return card;
 }
 
 function answerLine(label, value, variant) {
