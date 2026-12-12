@@ -83,13 +83,14 @@ export function setActiveNav(key) {
 }
 
 /* Renders into <nav class="bottom-nav"> and marks the active item from
- * body[data-page]. */
+ * body[data-nav], falling back to body[data-page]. A page below a section,
+ * such as a course under Explore, sets data-nav to its parent section. */
 export function renderNav({ variant = 'student' } = {}) {
   const host = qs('.bottom-nav');
   if (!host) return;
 
   const items = variant === 'admin' ? ADMIN_NAV : STUDENT_NAV;
-  const activeKey = document.body.dataset.page;
+  const activeKey = document.body.dataset.nav || document.body.dataset.page;
 
   host.setAttribute('aria-label', variant === 'admin' ? 'Administration' : 'Sections');
   for (const item of items) {

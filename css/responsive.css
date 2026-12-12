@@ -121,3 +121,32 @@
   .app-main { padding: 0; }
   body { background: #fff; }
 }
+
+/* --- Focus pages and wide-screen additions --------------------------------
+ * Lessons, flashcards and exercises drop the navigation, so on desktop they
+ * stay a single centred reading column instead of the sidebar grid.
+ */
+
+@media (min-width: 48rem) {
+  .stat-row--four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chip-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+  .app-main--reading { max-width: calc(var(--content-max) + 2 * var(--gutter)); }
+}
+
+@media (min-width: 64rem) {
+  .app-shell--focus {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-shell--focus .app-main {
+    padding: var(--space-8) var(--gutter) var(--space-16);
+  }
+
+  .quiz-bar { margin-top: calc(var(--space-8) * -1); }
+}
+
+@media (min-width: 64rem) {
+  .update-banner { bottom: var(--space-6); }
+}

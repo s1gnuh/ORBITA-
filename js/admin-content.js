@@ -1,0 +1,332 @@
+/* ORBITA — vocabulary and grammar authoring
+ *
+ * Both live inside the lesson editor: every entry belongs to one lesson and
+ * inherits its course's CEFR level, which keeps the content tree the single
+ * place an admin looks for anything.
+ */
+
+import { supabase } from './supabase.js';
+import { BUCKETS, STORAGE_PATH, UPLOAD_LIMITS } from './config.js';
+import { el, validateFile } from './utils.js';
+import {
+  refresh, collapsible, expand, formMessage, sectionHead, field, textInput, textArea,
+  selectInput, smallButton, deleteButton, actions, inlineCreate, onSubmit, onAction,
+  invalid, orderButtons, normalizedMime, uploadBody, storageName, removeFiles,
+} from './admin-kit.js';
+
+const PARTS_OF_SPEECH = [
+  'noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction',
+  'determiner', 'interjection', 'phrasal verb', 'idiom', 'phrase',
+];
+
+/* --- Vocabulary --------------------------------------------------------- */
+
+export async function loadLessonVocabulary(lessonId) {
+  const { data, error } = await supabase
+    .from('vocabulary')
+    .select('id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order')
+    .eq('lesson_id', lessonId)
+    .order('sort_order')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+export function vocabularySection(lesson, levelId, entries) {
+  const message = formMessage();
+  const list = el('div', { className: 'stack stack--tight' });
+
+  if (!entries.length) {
+    list.append(el('p', { className: 'text-muted text-sm', text: 'No vocabulary in this lesson yet.' }));
+  }
+  entries.forEach((entry, index) => list.append(vocabularyCard(entry, index, entries, message)));
+
+  const add = inlineCreate('New word or phrase', 'Add word', async (term) => {
+    const { data, error } = await supabase
+      .from('vocabulary')
+      .insert({ lesson_id: lesson.id, level_id: levelId, term, sort_order: entries.length })
+      .select('id')
+      .single();
+    if (error) throw error;
+    expand(`vocab:${data.id}`);
+    await refresh();
+  });
+
+  return el('section', {
+    className: 'card stack section',
+    children: [
+      sectionHead('Vocabulary'),
+      el('p', {
+        className: 'text-muted text-sm',
+        text: 'Words students review as flashcards. Pronunciation audio is optional.',
+      }),
+      message,
+      list,
+      add,
+    ],
+  });
+}
+
+function vocabularyCard(entry, index, entries, message) {
+  const edit = smallButton('Edit');
+  const remove = deleteButton();
+  const editor = vocabularyEditor(entry);
+  collapsible(`vocab:${entry.id}`, editor, edit);
+
+  onAction(remove, message, '…', async () => {
+    if (!window.confirm(`Delete “${entry.term}”?`)) return;
+    const { error } = await supabase.from('vocabulary').delete().eq('id', entry.id);
+    if (error) throw error;
+    await removeFiles(BUCKETS.media, [entry.audio_path]);
+    await refresh();
+  });
+
+  const summary = [entry.phonetic, entry.part_of_speech, entry.meaning_vi].filter(Boolean).join(' · ');
+
+  return el('article', {
+    className: 'entry',
+    children: [
+      el('div', {
+        className: 'entry__head',
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: entry.term }),
+              el('p', { className: 'row__sub', text: summary || 'No details yet' }),
+            ],
+          }),
+          ...orderButtons('vocabulary', entries, index, message, 'word'),
+        ],
+      }),
+      actions(edit, remove),
+      editor,
+    ],
+  });
+}
+
+function vocabularyEditor(entry) {
+  const message = formMessage();
+  const term = textInput('term', entry.term, { maxlength: 120 });
+  const phonetic = textInput('phonetic', entry.phonetic, { maxlength: 120, placeholder: '/ˈɔːrbɪt/' });
+  const pos = selectInput(
+    'pos',
+    [{ value: '', label: 'Not set' }, ...PARTS_OF_SPEECH.map((p) => ({ value: p, label: p }))],
+    entry.part_of_speech,
+  );
+  const definition = textArea('definition', entry.definition_en, 2);
+  const meaning = textInput('meaning', entry.meaning_vi, { maxlength: 240, lang: 'vi' });
+  const example = textArea('example', entry.example, 2);
+  const save = smallButton('Save word', 'primary', { type: 'submit' });
+
+  const form = el('form', {
+    className: 'entry__editor stack',
+    attrs: { novalidate: true },
+    children: [
+      message,
+      field('Word or phrase', term),
+      field('Phonetic transcription', phonetic),
+      field('Part of speech', pos),
+      field('English definition', definition),
+      field('Vietnamese meaning', meaning),
+      field('Example sentence', example),
+      actions(save),
+      pronunciationControl(entry),
+    ],
+  });
+
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!term.value.trim()) throw invalid('A word or phrase is required.');
+    const { error } = await supabase
+      .from('vocabulary')
+      .update({
+        term: term.value.trim(),
+        phonetic: phonetic.value.trim() || null,
+        part_of_speech: pos.value || null,
+        definition_en: definition.value.trim() || null,
+        meaning_vi: meaning.value.trim() || null,
+        example: example.value.trim() || null,
+      })
+      .eq('id', entry.id);
+    if (error) throw error;
+    await refresh();
+    return 'Saved.';
+  });
+  return form;
+}
+
+function pronunciationControl(entry) {
+  const message = formMessage();
+  const file = el('input', {
+    className: 'file-input',
+    attrs: {
+      type: 'file',
+      'aria-label': 'Pronunciation audio',
+      accept: [...UPLOAD_LIMITS.audio.mime, '.mp3', '.m4a', '.wav'].join(','),
+    },
+  });
+  const upload = smallButton(entry.audio_path ? 'Replace audio' : 'Upload audio', 'secondary');
+  const play = smallButton('Play', 'quiet', { hidden: !entry.audio_path });
+  const remove = deleteButton('Remove audio');
+  remove.hidden = !entry.audio_path;
+
+  onAction(play, message, '…', async () => {
+    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(entry.audio_path, 300);
+    if (error) throw error;
+    await new Audio(data.signedUrl).play();
+  });
+
+  onAction(upload, message, 'Uploading…', async () => {
+    const chosen = file.files[0];
+    if (!chosen) throw invalid('Choose an audio file first.');
+    const mime = normalizedMime(chosen);
+    const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS.audio);
+    if (problem) throw invalid(problem);
+
+    const path = STORAGE_PATH.vocabAudio(entry.id, storageName(chosen.name));
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKETS.media)
+      .upload(path, uploadBody(chosen, mime), { contentType: mime, upsert: false });
+    if (uploadError) throw uploadError;
+
+    const { error } = await supabase.from('vocabulary').update({ audio_path: path }).eq('id', entry.id);
+    if (error) {
+      await removeFiles(BUCKETS.media, [path]);
+      throw error;
+    }
+    await removeFiles(BUCKETS.media, [entry.audio_path]);
+    await refresh();
+  });
+
+  onAction(remove, message, '…', async () => {
+    const { error } = await supabase.from('vocabulary').update({ audio_path: null }).eq('id', entry.id);
+    if (error) throw error;
+    await removeFiles(BUCKETS.media, [entry.audio_path]);
+    await refresh();
+  });
+
+  return el('div', {
+    className: 'upload-box stack stack--tight',
+    children: [
+      el('p', { className: 'field__label', text: 'Pronunciation' }),
+      message,
+      file,
+      actions(upload, play, remove),
+    ],
+  });
+}
+
+/* --- Grammar ------------------------------------------------------------ */
+
+export async function loadLessonGrammar(lessonId) {
+  const { data, error } = await supabase
+    .from('grammar_topics')
+    .select('id, title, explanation, rules, examples, sort_order')
+    .eq('lesson_id', lessonId)
+    .order('sort_order')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+export function grammarSection(lesson, levelId, topics) {
+  const message = formMessage();
+  const list = el('div', { className: 'stack stack--tight' });
+
+  if (!topics.length) {
+    list.append(el('p', { className: 'text-muted text-sm', text: 'No grammar topics in this lesson yet.' }));
+  }
+  topics.forEach((topic, index) => list.append(grammarCard(topic, index, topics, message)));
+
+  const add = inlineCreate('New grammar topic', 'Add topic', async (title) => {
+    const { data, error } = await supabase
+      .from('grammar_topics')
+      .insert({ lesson_id: lesson.id, level_id: levelId, title, sort_order: topics.length })
+      .select('id')
+      .single();
+    if (error) throw error;
+    expand(`grammar:${data.id}`);
+    await refresh();
+  });
+
+  return el('section', {
+    className: 'card stack section',
+    children: [sectionHead('Grammar'), message, list, add],
+  });
+}
+
+function grammarCard(topic, index, topics, message) {
+  const edit = smallButton('Edit');
+  const remove = deleteButton();
+  const editor = grammarEditor(topic);
+  collapsible(`grammar:${topic.id}`, editor, edit);
+
+  onAction(remove, message, '…', async () => {
+    if (!window.confirm(`Delete “${topic.title}”?`)) return;
+    const { error } = await supabase.from('grammar_topics').delete().eq('id', topic.id);
+    if (error) throw error;
+    await refresh();
+  });
+
+  const snippet = (topic.explanation ?? '').split('\n')[0].slice(0, 120);
+
+  return el('article', {
+    className: 'entry',
+    children: [
+      el('div', {
+        className: 'entry__head',
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: topic.title }),
+              el('p', { className: 'row__sub', text: snippet || 'No explanation yet' }),
+            ],
+          }),
+          ...orderButtons('grammar_topics', topics, index, message, 'topic'),
+        ],
+      }),
+      actions(edit, remove),
+      editor,
+    ],
+  });
+}
+
+function grammarEditor(topic) {
+  const message = formMessage();
+  const title = textInput('title', topic.title, { maxlength: 160 });
+  const explanation = textArea('explanation', topic.explanation, 6);
+  const rules = textArea('rules', topic.rules, 4);
+  const examples = textArea('examples', topic.examples, 4);
+  const save = smallButton('Save topic', 'primary', { type: 'submit' });
+
+  const form = el('form', {
+    className: 'entry__editor stack',
+    attrs: { novalidate: true },
+    children: [
+      message,
+      field('Title', title),
+      field('Explanation', explanation, 'Plain text. Leave a blank line between paragraphs.'),
+      field('Rules', rules, 'One rule per line. Shown as a list.'),
+      field('Examples', examples, 'One example per line.'),
+      actions(save),
+    ],
+  });
+
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!title.value.trim()) throw invalid('A grammar topic needs a title.');
+    const { error } = await supabase
+      .from('grammar_topics')
+      .update({
+        title: title.value.trim(),
+        explanation: explanation.value.trim() || null,
+        rules: rules.value.trim() || null,
+        examples: examples.value.trim() || null,
+      })
+      .eq('id', topic.id);
+    if (error) throw error;
+    await refresh();
+    return 'Saved.';
+  });
+  return form;
+}

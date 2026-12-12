@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#faf8f5">
   <meta name="description" content="ORBITA — a personal English learning space.">
   <title>ORBITA</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="ORBITA">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="css/reset.css">
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/global.css">
@@ -24,16 +31,6 @@
     </noscript>
   </main>
 
-  <script type="module">
-    import { getSession } from './js/auth.js';
-    import { ROUTES } from './js/config.js';
-
-    try {
-      const session = await getSession();
-      window.location.replace(session ? ROUTES.home : ROUTES.login);
-    } catch {
-      window.location.replace(ROUTES.login);
-    }
-  </script>
+  <script type="module" src="js/entry.js"></script>
 </body>
 </html>

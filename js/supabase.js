@@ -1,12 +1,15 @@
 /* ORBITA — Supabase client
  *
- * One client for the whole app. supabase-js is loaded as an ES module from a
- * pinned CDN build; Phase 5 vendors it into assets/ so the service worker can
- * cache it with the rest of the app shell.
+ * One client for the whole app. supabase-js is vendored as a single bundled
+ * ES module (see tools/README.md), so it is served from our own origin, cached
+ * by the service worker with the rest of the shell, and allowed by a CSP of
+ * script-src 'self'. The version is in the file name because /assets/ is
+ * cached as immutable.
  */
 
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from '../assets/vendor/supabase-js-2.120.0.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, BUCKETS } from './config.js';
+import { setMessage } from './utils.js';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
@@ -41,9 +44,19 @@ export function coverUrl(path) {
   return supabase.storage.from(BUCKETS.covers).getPublicUrl(path).data.publicUrl;
 }
 
-/* Throwing keeps call sites from quietly rendering an empty list when a query
- * actually failed. */
-export function unwrap({ data, error }) {
-  if (error) throw error;
-  return data;
+/* Opens the window synchronously so the popup blocker treats it as a user
+ * action, then points it at a short-lived signed URL once that arrives. Used
+ * for private lesson files (PDFs) on both the student and admin side. */
+export async function openSigned(bucket, path, message) {
+  const win = window.open('about:blank', '_blank');
+  if (win) win.opener = null;
+  const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 600);
+  if (error) {
+    win?.close();
+    setMessage(message, describeError(error));
+    return;
+  }
+  if (win) win.location.href = data.signedUrl;
+  else window.location.assign(data.signedUrl);
 }
+

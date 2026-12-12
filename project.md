@@ -169,8 +169,11 @@ columns; CHECK constraints where values are enumerable; `created_at` and
 redundant columns. Files live in Supabase Storage — PostgreSQL stores only
 metadata and storage paths.
 
-SQL lives in `sql/schema.sql` and `sql/policies.sql`, kept in sync with the real
-Supabase project.
+SQL lives in `sql/`, kept in sync with the real Supabase project, and is run in
+this order: `schema.sql`, `policies.sql`, `seed.sql`, `functions.sql`. Every
+file is safe to re-run. `functions.sql` holds the student-facing RPCs:
+`course_outline` and the assessment API (`exercise_overview`,
+`start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`).
 
 ## 9. UI/UX
 
@@ -215,29 +218,42 @@ Complete and test each phase before starting the next.
       policies, level seed, auth and role gating, admin overview and account
       management. SQL applied, first admin promoted, all eight browser checks
       passed on the Vercel deployment (2026-12-12).
-- [~] **Phase 2 — Content management.** Written in `js/admin.js`: level
-      editing, course CRUD with cover upload, module and lesson CRUD with
-      up/down reordering, lesson content editor, lesson file uploads (image,
-      PDF, audio) with titles and audio transcripts, cascading deletes that
-      also clean Storage. Outstanding: browser verification.
-- [ ] **Phase 3 — Learning experience.** Course catalog, enrollment, lesson
-      viewer, vocabulary flashcards, grammar, reading and listening.
-- [ ] **Phase 4 — Assessment and progress.** Exercises, tests, auto-grading,
-      result storage, lesson progress, student dashboard.
-- [ ] **Phase 5 — PWA and deployment.** Manifest, service worker, offline
-      fallback, icons, Vercel deployment, production testing.
+- [~] **Phase 2 — Content management.** `js/admin.js` + `admin-kit.js`,
+      `admin-content.js`, `admin-exercises.js`: level editing, course CRUD
+      with cover upload, module and lesson CRUD with reordering, lesson content,
+      files (image, PDF, audio + transcript), vocabulary with pronunciation
+      upload, grammar topics, exercise and test authoring (all five question
+      types, publish blocked while a question is incomplete), per-exercise
+      results, student detail. Cascading deletes clean Storage.
+- [~] **Phase 3 — Learning experience.** Catalogue with level filter,
+      course page with outline and enrolment, lesson reader (text, signed
+      images/audio/PDF, transcripts, vocabulary with pronunciation, grammar,
+      practice list, mark complete, bookmark, previous/next), vocabulary
+      flashcards per lesson / course / everything with Learned state.
+- [~] **Phase 4 — Assessment and progress.** Exercise intro, timed and
+      untimed attempts with resume, server-side grading, result and full
+      review; Home (continue, courses, recent, completed, latest results) and
+      My Learning (courses, flashcards, bookmarks).
+- [~] **Phase 5 — PWA and deployment.** Manifest, service worker with
+      offline fallback and update prompt, icons, vendored supabase-js, CSP.
+      Phases 2–5 are code-complete; all four await the single browser test
+      pass in §12.
 
 ### Target structure
 
 ```
-index.html  manifest.json  service-worker.js  vercel.json
-assets/  icons/ images/ fonts/
+index.html  offline.html  manifest.json  service-worker.js  vercel.json
+assets/  icons/ (generated)  vendor/supabase-js-<version>.js
 css/     reset.css variables.css global.css components.css responsive.css
-js/      app.js config.js supabase.js auth.js navigation.js courses.js
-         lessons.js vocabulary.js exercises.js progress.js admin.js utils.js
-pages/   login.html register.html dashboard.html explore.html course.html
-         lesson.html vocabulary.html exercise.html profile.html admin.html
-sql/     schema.sql policies.sql
+js/      app.js entry.js pwa.js config.js supabase.js auth.js navigation.js
+         utils.js progress.js courses.js lessons.js vocabulary.js
+         exercises.js profile.js admin.js admin-kit.js admin-content.js
+         admin-exercises.js
+pages/   login.html register.html dashboard.html explore.html my-learning.html
+         course.html lesson.html vocabulary.html exercise.html profile.html
+         admin.html
+sql/     schema.sql policies.sql seed.sql functions.sql
+tools/   make-icons.mjs, README.md (vendoring steps). Not deployed.
 ```
 
 Adjust when justified, but keep responsibilities clearly separated.
@@ -255,38 +271,59 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-12_
 
-- **Phase:** 1 done and verified. 2 written, awaiting browser verification
-  (checklist below). Phase 3 starts once that passes.
-- **Phase 2 checklist:** create a course as a draft; upload, replace and remove
-  a cover; add two modules and reorder them; add lessons, edit content, publish
-  one; upload an image, a PDF and an MP3 and open each; add a transcript to the
-  audio; rename a level; delete a lesson, a module, then the course, and
-  confirm the files are gone from both Storage buckets.
-- **Known gap:** Explore and Home link to `pages/course.html`, which Phase 3
-  builds. A published course therefore 404s for students until then.
+- **Phase:** 1 done and verified. 2–5 code-complete and committed; none of
+  them has been exercised in a real browser yet. The user asked for one test
+  pass at the end (see §13), so that pass is the next step.
+- **Before testing:** run `sql/functions.sql` in the Supabase SQL editor.
+  Without it the course page, lesson pager, flashcards-by-course and every
+  exercise fail with "function … does not exist".
+- **Browser test checklist** (admin account plus one student account):
+  1. Admin: create a course with cover, two modules, three lessons; publish
+     the course and two lessons; add text, an image, a PDF, an MP3 with
+     transcript; add vocabulary (one with pronunciation audio) and a grammar
+     topic; create an exercise with all five question types and a timed test;
+     try publishing with an incomplete question (must be refused), then fix
+     and publish.
+  2. Student: Explore filter chips; open the course (outline visible, lessons
+     not clickable); enrol (lands on lesson 1).
+  3. Lesson: image, audio, PDF and transcript open; pronunciation plays;
+     bookmark toggles; mark complete; Next/Previous; the draft lesson never
+     appears.
+  4. Flashcards from the lesson, from the course page and from My Learning;
+     tap to reveal; I know this / Still learning persist after reload.
+  5. Exercise: start, answer some, reload mid-way (answers restored), submit
+     with blanks (confirmation), result + review show correct answers and
+     explanations; attempts list; max attempts respected.
+  6. Timed test: let it run out on a short limit; it submits by itself.
+  7. Home and My Learning reflect progress, recent lessons, results,
+     bookmarks; admin student detail and exercise results show the attempt;
+     admin can open the attempt review.
+  8. PWA: Lighthouse / DevTools Application tab shows manifest, icons and an
+     active service worker; install to home screen on a phone; offline shows
+     the offline banner and `offline.html` for an uncached page; deploying a
+     change shows "A new version of ORBITA is ready".
+  9. DevTools console is free of CSP violations on every page.
 - **Repo:** branch `main` tracks `origin/main` at
-  `https://github.com/s1gnuh/ORBITA-.git`.
-- **Commits:** `dd27b6a` gitignore + design references, `92766cc` project
-  context files. Both pushed; local and remote are in sync.
-- **Code:** `index.html`; `pages/` login, register, dashboard, explore,
-  my-learning, profile, admin; `css/` five layers; `js/` config, supabase,
-  utils, auth, navigation, app, admin; `sql/` schema, policies, seed;
-  `vercel.json`, `.vercelignore`.
-- **Supabase:** project created, ref `vltbhkerasdfocpuhfoc`, URL
-  `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key wired into
-  `js/config.js`. **The SQL has not been run yet** — no tables exist, so every
-  page past login will error until it is applied.
-- **Verification:** JS parses, every href/src resolves, every `id` the JS looks
-  up exists, no undefined CSS token. Nothing has been exercised in a browser:
-  this session had no browser tool, and starting a local web server was denied
-  by the permission classifier.
-- **Vercel:** live at `https://orbita-five-ecru.vercel.app`, auto-deploying
-  from `main`. `.vercelignore` keeps `sql/`, `design-reference/` and the
-  project docs out of the deployment. Supabase Auth Site URL / Redirect URLs
-  must point at this domain for signup confirmation links to work.
-- **Working tree:** the files above plus `design-reference/`, `prompt.md`,
-  `project.md`, `CLAUDE.md`, `.gitignore`. `awesome-design-md/` is a cloned
-  upstream reference repo and is gitignored.
+  `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
+  pending in GitHub settings (no `gh` CLI here).
+- **Supabase:** ref `vltbhkerasdfocpuhfoc`, URL
+  `https://vltbhkerasdfocpuhfoc.supabase.co`, publishable key in
+  `js/config.js`. schema, policies and seed applied; first admin promoted.
+  `functions.sql` written this session, not yet applied.
+- **Vercel:** `https://orbita-five-ecru.vercel.app`, auto-deploys from
+  `main`. `.vercelignore` keeps `sql/`, `tools/`, `design-reference/` and
+  the project docs out. Supabase Auth Site URL / Redirect URLs must point at
+  this domain.
+- **Verification done without a browser:** every module parses; every import
+  is exported by its target; no unused imports or dead exports; every `#id`
+  the JS reads exists; every href/src resolves; the service-worker precache
+  list matches the files on disk; no undefined CSS token; no inline script,
+  style or handler (CSP). The page modules were also run under jsdom against
+  a mocked Supabase (scratch harness, not in the repo): catalogue, course
+  (enrolled and not), lesson, flashcards (lesson and course scope), exercise
+  start → answer → submit → review, review by attempt id, Home, My Learning,
+  Profile, and every admin view all render and behave as expected. That
+  harness caught and fixed one real bug (flashcard arrow keys).
 
 ## 13. Decisions
 
@@ -333,10 +370,13 @@ _Last updated: 2026-12-12_
 - **2026-12-12** — Database text never reaches `innerHTML`. `utils.el` sets
   `textContent`, and lesson prose renders through `renderParagraphs`.
   _Why:_ admin-authored content would otherwise be a stored-XSS path.
-- **2026-12-12** — supabase-js loads as an ES module from a pinned jsDelivr
-  build. _Why:_ no bundler, and the spec forbids frameworks. _How to apply:_
-  Phase 5 must vendor it into `assets/` so the service worker can cache the
-  whole app shell.
+- **2026-12-12** — supabase-js is vendored as one bundled ES module,
+  `assets/vendor/supabase-js-2.120.0.js` (built with esbuild outside the
+  repo, steps in `tools/README.md`). _Why:_ served from our origin it is
+  precached with the shell and allowed by `script-src 'self'`; a CDN import
+  would need a CSP exception and fail offline. _How to apply:_ `/assets/` is
+  cached as immutable, so an update needs a new file name, a new import path
+  in `js/supabase.js`, and a new `PRECACHE` entry + `VERSION` bump.
 
 - **2026-12-12** — Administration is one page, `pages/admin.html`, whose views
   are switched by URL hash in `js/admin.js` (`#courses`, `#course/<id>`,
@@ -356,6 +396,41 @@ _Last updated: 2026-12-12_
 - **2026-12-12** — Levels are the fixed seven CEFR codes (CHECK constraint).
   Admins rename and describe them; creating is offered only for a code that is
   missing.
+
+- **2026-12-12** — The user lifted the per-phase test gate: Phases 3–5 are
+  built back to back and tested together at the end. _Why:_ the user prefers
+  one test pass over stopping after each phase. _How to apply:_ keep running
+  every check that does not need a browser, and record what still needs a
+  manual test in §12.
+
+- **2026-12-12** — Student assessment runs only through the RPCs in
+  `sql/functions.sql`. Questions arrive answer-stripped (matching targets
+  shuffled per question), grading is server-side, and the review with correct
+  answers is returned only once `submitted_at` is set. Answers submitted more
+  than two minutes after a timed attempt's deadline are discarded; an expired
+  open attempt is closed when the next one starts. Fill-in and short answers
+  compare case-, space- and trailing-punctuation-insensitively against
+  newline-separated accepted answers; matching earns partial credit per pair.
+- **2026-12-12** — The course outline (module and lesson titles) comes from
+  `course_outline()`, a SECURITY DEFINER function, so students can preview a
+  course before enrolling while `lessons` rows stay enrolment-only.
+- **2026-12-12** — Progress is derived, never stored as a number: a course's
+  percentage is completed published lessons over published lessons.
+- **2026-12-12** — Answers in progress live in `localStorage` under the
+  attempt id, cleared on submit. _Why:_ a reload or closed tab must not lose
+  work; the attempt itself resumes server-side.
+- **2026-12-12** — Lesson, flashcard and exercise pages are focus pages:
+  back button, no bottom nav (`.app-shell--focus`). Course pages keep the nav
+  with Explore highlighted via `body[data-nav]`.
+- **2026-12-12** — Service worker: network-first for pages, CSS and JS (so a
+  deploy is never mixed with stale modules), cache-first for versioned
+  `/assets/`, nothing cross-origin (Supabase data and signed media are never
+  cached). A new worker waits for the user to accept the update banner, so an
+  exercise in progress is never reloaded underneath them.
+- **2026-12-12** — CSP: `default-src 'self'`; scripts and styles self only;
+  images, media and connections additionally to the Supabase project origin.
+  Inline `<script>`/`<style>` are therefore not allowed anywhere: the index
+  redirect moved to `js/entry.js`, the profile styles to `components.css`.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

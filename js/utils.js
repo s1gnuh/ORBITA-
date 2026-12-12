@@ -112,14 +112,6 @@ export function validateFile(file, limit) {
   return null;
 }
 
-export function debounce(fn, wait = 250) {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), wait);
-  };
-}
-
 export function skeletonList(count = 3, className = 'skeleton skeleton--card') {
   return Array.from({ length: count }, () => el('div', { className }));
 }

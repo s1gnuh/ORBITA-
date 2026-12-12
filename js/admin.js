@@ -8,19 +8,32 @@
  *   #courses           every course, drafts included
  *   #course/new        create a course
  *   #course/<id>       course details, cover, modules and their lessons
- *   #lesson/<id>       lesson content and its uploaded files
+ *   #lesson/<id>       lesson content, files, vocabulary, grammar, exercises
+ *   #exercise/<id>     exercise settings, questions, results (admin-exercises.js)
  *   #levels            the seven CEFR levels
- *   #students          accounts, suspension
+ *   #students          accounts
+ *   #student/<id>      one student's enrolments, progress and results
  */
 
-import { supabase, describeError, coverUrl } from './supabase.js';
+import { supabase, describeError, coverUrl, openSigned } from './supabase.js';
 import { BUCKETS, STORAGE_PATH, UPLOAD_LIMITS, CEFR_LEVELS } from './config.js';
 import { requireAuth } from './auth.js';
 import { renderNav, setActiveNav } from './navigation.js';
 import {
-  qs, el, clear, emptyState, setMessage, setBusy, formatDate, formatDuration,
-  formatBytes, validateFile, skeletonList,
+  qs, el, clear, emptyState, setMessage, formatDate, formatDuration,
+  formatBytes, validateFile, skeletonList, percent,
 } from './utils.js';
+import {
+  registerRefresh, paint, setTitle, collapsible, formMessage, intro, sectionHead, backLink,
+  field, textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton,
+  levelChip, stat, actions, inlineCreate, dangerZone, onSubmit, onAction, invalid,
+  orderButtons, normalizedMime, kindFromMime, uploadBody, storageName, removeFiles,
+  lessonFilePaths,
+} from './admin-kit.js';
+import {
+  loadLessonVocabulary, vocabularySection, loadLessonGrammar, grammarSection,
+} from './admin-content.js';
+import { loadLessonExercises, exercisesSection, viewExercise } from './admin-exercises.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
@@ -29,8 +42,10 @@ const VIEWS = [
   { pattern: /^#courses$/, nav: 'admin-courses', render: viewCourses },
   { pattern: new RegExp(`^#course/(new|${UUID})$`), nav: 'admin-courses', render: viewCourse },
   { pattern: new RegExp(`^#lesson/(${UUID})$`), nav: 'admin-courses', render: viewLesson },
+  { pattern: new RegExp(`^#exercise/(${UUID})$`), nav: 'admin-courses', render: viewExercise },
   { pattern: /^#levels$/, nav: 'admin-levels', render: viewLevels },
   { pattern: /^#students$/, nav: 'admin-students', render: viewStudents },
+  { pattern: new RegExp(`^#student/(${UUID})$`), nav: 'admin-students', render: viewStudent },
 ];
 
 let me = null;
@@ -39,6 +54,7 @@ let renderId = 0;
 export async function initAdmin() {
   ({ profile: me } = await requireAuth({ role: 'admin' }));
   renderNav({ variant: 'admin' });
+  registerRefresh(() => route({ refresh: true }));
   window.addEventListener('hashchange', () => route());
   await route();
 }
@@ -86,284 +102,7 @@ async function route({ refresh = false } = {}) {
   }
 }
 
-const refresh = () => route({ refresh: true });
-
-/* Replaces the view only if no newer navigation has started meanwhile. */
-function paint(ctx, ...nodes) {
-  if (ctx.stale()) return;
-  clear(ctx.host);
-  ctx.host.append(...nodes.filter(Boolean));
-}
-
-function setTitle(text) {
-  qs('#admin-title').textContent = text;
-  document.title = `${text} · ORBITA Admin`;
-}
-
-/* --- Small builders ----------------------------------------------------- */
-
-let fieldCount = 0;
-
-function formMessage() {
-  return el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
-}
-
-function intro(eyebrow, heading, lead) {
-  return el('div', {
-    className: 'page-intro',
-    children: [
-      el('span', { className: 'page-intro__eyebrow', text: eyebrow }),
-      el('h1', { className: 'page-intro__title', text: heading }),
-      lead ? el('p', { className: 'page-intro__lead', text: lead }) : null,
-    ],
-  });
-}
-
-function sectionHead(text, action) {
-  return el('div', {
-    className: 'section__head',
-    children: [el('h2', { className: 'section__title', text }), action ?? null],
-  });
-}
-
-function backLink(href, label) {
-  return el('a', { className: 'back-link', attrs: { href }, text: `← ${label}` });
-}
-
-function field(label, control, hint) {
-  if (!control.id) control.id = `field-${++fieldCount}`;
-  return el('div', {
-    className: 'field',
-    children: [
-      el('label', { className: 'field__label', text: label, attrs: { for: control.id } }),
-      control,
-      hint ? el('p', { className: 'field__hint', text: hint }) : null,
-    ],
-  });
-}
-
-function textInput(name, value, attrs = {}) {
-  const input = el('input', { className: 'input', attrs: { name, type: 'text', ...attrs } });
-  input.value = value ?? '';
-  return input;
-}
-
-function textArea(name, value, rows = 4) {
-  const area = el('textarea', { className: 'textarea', attrs: { name, rows } });
-  area.value = value ?? '';
-  return area;
-}
-
-function selectInput(name, options, value) {
-  const select = el('select', { className: 'select', attrs: { name } });
-  for (const option of options) {
-    select.append(el('option', { text: option.label, attrs: { value: option.value } }));
-  }
-  select.value = value ?? '';
-  return select;
-}
-
-function checkbox(label, checked) {
-  const input = el('input', { attrs: { type: 'checkbox' } });
-  input.checked = Boolean(checked);
-  const node = el('label', { className: 'checkbox', children: [input, el('span', { text: label })] });
-  return { node, input };
-}
-
-function button(text, variant = 'secondary', attrs = {}) {
-  return el('button', { className: `btn btn--${variant}`, text, attrs: { type: 'button', ...attrs } });
-}
-
-function iconButton(symbol, label, disabled) {
-  return el('button', {
-    className: 'icon-btn',
-    text: symbol,
-    attrs: { type: 'button', 'aria-label': label, title: label, disabled },
-  });
-}
-
-function levelChip(code) {
-  return el('span', { className: 'level-chip', text: code, attrs: { 'data-level': code } });
-}
-
-function stat(value, label, sub) {
-  return el('div', {
-    className: 'stat',
-    children: [
-      el('p', { className: 'stat__value', text: value }),
-      el('p', { className: 'stat__label', text: label }),
-      sub ? el('p', { className: 'stat__sub', text: sub }) : null,
-    ],
-  });
-}
-
-/* A one-field form for adding a module or a lesson by title. */
-function inlineCreate(placeholder, label, onCreate) {
-  const message = formMessage();
-  const input = textInput('title', '', { placeholder, maxlength: 160, 'aria-label': placeholder });
-  const submit = button(label, 'secondary', { type: 'submit' });
-  const form = el('form', {
-    className: 'stack stack--tight',
-    attrs: { novalidate: true },
-    children: [message, el('div', { className: 'inline-form', children: [input, submit] })],
-  });
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const title = input.value.trim();
-    if (!title) {
-      setMessage(message, 'Enter a title first.');
-      return;
-    }
-    setBusy(submit, true, 'Adding…');
-    try {
-      await onCreate(title);
-    } catch (error) {
-      setBusy(submit, false);
-      setMessage(message, describeError(error));
-    }
-  });
-  return form;
-}
-
-function dangerZone(label, explanation, action) {
-  const message = formMessage();
-  const trigger = button(label, 'danger');
-  trigger.addEventListener('click', async () => {
-    if (!window.confirm(`${label}?\n\n${explanation}`)) return;
-    setBusy(trigger, true, 'Deleting…');
-    try {
-      await action();
-    } catch (error) {
-      setBusy(trigger, false);
-      setMessage(message, describeError(error));
-    }
-  });
-  return el('section', {
-    className: 'danger-zone stack',
-    children: [
-      el('h2', { className: 'section__title', text: 'Danger zone' }),
-      el('p', { className: 'text-muted text-sm', text: explanation }),
-      message,
-      el('div', { className: 'form-actions', children: [trigger] }),
-    ],
-  });
-}
-
-/* --- Ordering -----------------------------------------------------------
- * Rows are created with sort_order = list length, but two admins or an old
- * default can still leave ties. Rewriting the whole list as 0..n-1 on every
- * move keeps the order total without a separate repair step.
- */
-
-function moved(items, index, delta) {
-  const next = [...items];
-  const [item] = next.splice(index, 1);
-  next.splice(index + delta, 0, item);
-  return next;
-}
-
-async function persistOrder(table, items) {
-  const writes = items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item, index }) => item.sort_order !== index)
-    .map(({ item, index }) => supabase.from(table).update({ sort_order: index }).eq('id', item.id));
-  const results = await Promise.all(writes);
-  const failed = results.find((result) => result.error);
-  if (failed) throw failed.error;
-}
-
-async function reorder(table, items, index, delta, message) {
-  const target = index + delta;
-  if (target < 0 || target >= items.length) return;
-  try {
-    await persistOrder(table, moved(items, index, delta));
-    await refresh();
-  } catch (error) {
-    setMessage(message, describeError(error));
-  }
-}
-
-/* --- Storage ------------------------------------------------------------
- * Deleting a row cascades through the database but not through Storage, so
- * file paths are collected first and removed after the row is gone. Row
- * first: a failed file removal leaves an invisible orphan, whereas the reverse
- * order could leave a lesson pointing at a file that no longer exists.
- */
-
-/* Browsers report some audio under legacy names that the bucket would refuse. */
-const MIME_ALIASES = {
-  'audio/mp3': 'audio/mpeg',
-  'audio/x-m4a': 'audio/mp4',
-  'audio/m4a': 'audio/mp4',
-  'audio/x-wav': 'audio/wav',
-  'audio/wave': 'audio/wav',
-};
-
-function normalizedMime(file) {
-  return MIME_ALIASES[file.type] ?? file.type;
-}
-
-function kindFromMime(mime) {
-  if (UPLOAD_LIMITS.image.mime.includes(mime)) return 'image';
-  if (UPLOAD_LIMITS.pdf.mime.includes(mime)) return 'pdf';
-  if (UPLOAD_LIMITS.audio.mime.includes(mime)) return 'audio';
-  return null;
-}
-
-/* Storage keys must be predictable ASCII. The original name is kept in the
- * file_name column for display. */
-function storageName(name) {
-  const dot = name.lastIndexOf('.');
-  const base = (dot > 0 ? name.slice(0, dot) : name)
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'file';
-  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) : '';
-  return `${crypto.randomUUID()}-${base}${ext ? `.${ext}` : ''}`;
-}
-
-async function removeFiles(bucket, paths) {
-  const list = paths.filter(Boolean);
-  if (!list.length) return;
-  const { error } = await supabase.storage.from(bucket).remove(list);
-  if (error) console.warn('ORBITA: storage cleanup failed', error);
-}
-
-async function idsWhere(table, column, values) {
-  if (!values.length) return [];
-  const { data, error } = await supabase.from(table).select('id').in(column, values);
-  if (error) throw error;
-  return data.map((row) => row.id);
-}
-
-async function attachmentPaths(lessonIds) {
-  if (!lessonIds.length) return [];
-  const { data, error } = await supabase
-    .from('lesson_attachments')
-    .select('storage_path')
-    .in('lesson_id', lessonIds);
-  if (error) throw error;
-  return data.map((row) => row.storage_path);
-}
-
-/* Opens the window synchronously so the popup blocker treats it as a user
- * action, then points it at the signed URL once that arrives. */
-async function openSigned(path, message) {
-  const win = window.open('about:blank', '_blank');
-  if (win) win.opener = null;
-  const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(path, 600);
-  if (error) {
-    win?.close();
-    setMessage(message, describeError(error));
-    return;
-  }
-  if (win) win.location.href = data.signedUrl;
-  else window.location.assign(data.signedUrl);
-}
+const refreshView = () => route({ refresh: true });
 
 /* --- Overview ----------------------------------------------------------- */
 
@@ -373,19 +112,20 @@ async function viewOverview(ctx) {
   const count = (table, filter = (query) => query) =>
     filter(supabase.from(table).select('id', { count: 'exact', head: true }));
 
-  const [students, courses, published, lessons, activity] = await Promise.all([
+  const [students, courses, published, lessons, attempts, activity] = await Promise.all([
     count('profiles', (query) => query.eq('role', 'student')),
     count('courses'),
     count('courses', (query) => query.eq('is_published', true)),
     count('lessons'),
+    count('exercise_attempts', (query) => query.not('submitted_at', 'is', null)),
     supabase
       .from('lesson_progress')
-      .select('status, last_viewed_at, profiles(full_name, email), lessons(title)')
+      .select('status, last_viewed_at, student_id, profiles(full_name, email), lessons(title)')
       .order('last_viewed_at', { ascending: false })
-      .limit(8),
+      .limit(10),
   ]);
 
-  for (const result of [students, courses, published, lessons, activity]) {
+  for (const result of [students, courses, published, lessons, attempts, activity]) {
     if (result.error) throw result.error;
   }
 
@@ -399,8 +139,9 @@ async function viewOverview(ctx) {
     for (const row of activity.data) {
       const who = row.profiles?.full_name || row.profiles?.email || 'A student';
       feed.append(
-        el('div', {
-          className: 'row',
+        el('a', {
+          className: 'row row--interactive',
+          attrs: { href: `#student/${row.student_id}` },
           children: [
             el('div', {
               className: 'row__body',
@@ -423,11 +164,12 @@ async function viewOverview(ctx) {
     ctx,
     intro('Overview', 'Content and accounts'),
     el('div', {
-      className: 'stat-row section',
+      className: 'stat-row stat-row--four section',
       children: [
         stat(String(students.count ?? 0), 'Students'),
         stat(String(courses.count ?? 0), 'Courses', `${published.count ?? 0} published`),
         stat(String(lessons.count ?? 0), 'Lessons'),
+        stat(String(attempts.count ?? 0), 'Attempts', 'submitted'),
       ],
     }),
     el('section', { className: 'section', children: [sectionHead('Recent activity'), feed] }),
@@ -541,12 +283,17 @@ async function viewCourse(ctx, id) {
   paint(
     ctx,
     backLink('#courses', 'All courses'),
+    el('a', {
+      className: 'btn btn--secondary btn--sm section-gap',
+      text: 'Preview as a student',
+      attrs: { href: `course.html?id=${course.id}`, target: '_blank', rel: 'noopener' },
+    }),
     courseForm(course, levelsResult.data),
     coverSection(course),
     modulesSection(course, modules),
     dangerZone(
       'Delete course',
-      'This deletes the course with every module, lesson and uploaded file in it. Enrolled students lose access. It cannot be undone.',
+      'This deletes the course with every module, lesson, exercise and uploaded file in it, and every student result recorded against it. It cannot be undone.',
       () => deleteCourse(course, modules),
     ),
   );
@@ -554,7 +301,7 @@ async function viewCourse(ctx, id) {
 
 function courseForm(course, levels) {
   const message = formMessage();
-  const title = textInput('title', course?.title, { maxlength: 160, required: true });
+  const title = textInput('title', course?.title, { maxlength: 160 });
   const level = selectInput(
     'level',
     [{ value: '', label: 'Choose a level' }, ...levels.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))],
@@ -580,14 +327,11 @@ function courseForm(course, levels) {
       field('Learning objectives', objectives, 'One objective per line.'),
       field('Estimated duration (minutes)', minutes),
       published.node,
-      el('div', { className: 'form-actions', children: [save] }),
+      actions(save),
     ],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setMessage(message, '');
-
+  onSubmit(form, save, message, 'Saving…', async () => {
     const duration = minutes.value.trim() ? Number(minutes.value) : null;
     const payload = {
       title: title.value.trim(),
@@ -598,27 +342,27 @@ function courseForm(course, levels) {
       is_published: published.input.checked,
     };
 
-    if (!payload.title) return setMessage(message, 'Give the course a title.');
-    if (!payload.level_id) return setMessage(message, 'Choose a CEFR level.');
+    if (!payload.title) throw invalid('Give the course a title.');
+    if (!payload.level_id) throw invalid('Choose a CEFR level.');
     if (duration !== null && !(Number.isInteger(duration) && duration > 0)) {
-      return setMessage(message, 'Duration must be a whole number of minutes.');
+      throw invalid('Duration must be a whole number of minutes.');
     }
-
-    setBusy(save, true, 'Saving…');
-    const query = course
-      ? supabase.from('courses').update(payload).eq('id', course.id).select('id').single()
-      : supabase.from('courses').insert({ ...payload, created_by: me.id }).select('id').single();
-    const { data, error } = await query;
-    setBusy(save, false);
-
-    if (error) return setMessage(message, describeError(error));
 
     if (!course) {
+      const { data, error } = await supabase
+        .from('courses')
+        .insert({ ...payload, created_by: me.id })
+        .select('id')
+        .single();
+      if (error) throw error;
       window.location.hash = `#course/${data.id}`;
-      return undefined;
+      return null;
     }
+
+    const { error } = await supabase.from('courses').update(payload).eq('id', course.id);
+    if (error) throw error;
     setTitle(payload.title);
-    return setMessage(message, 'Saved.', 'success');
+    return 'Saved.';
   });
 
   return form;
@@ -644,48 +388,38 @@ function coverSection(course) {
     empty.hidden = Boolean(path);
     remove.hidden = !path;
     upload.textContent = path ? 'Replace cover' : 'Upload cover';
+    upload.dataset.label = upload.textContent;
     if (path) preview.src = coverUrl(path);
     else preview.removeAttribute('src');
   };
 
-  upload.addEventListener('click', async () => {
-    setMessage(message, '');
+  onAction(upload, message, 'Uploading…', async () => {
     const chosen = file.files[0];
     const problem = validateFile(chosen, UPLOAD_LIMITS.cover);
-    if (problem) return setMessage(message, problem);
+    if (problem) throw invalid(problem);
 
-    setBusy(upload, true, 'Uploading…');
     const path = STORAGE_PATH.cover(course.id, storageName(chosen.name));
     const { error: uploadError } = await supabase.storage
       .from(BUCKETS.covers)
       .upload(path, chosen, { contentType: chosen.type, upsert: false });
-    if (uploadError) {
-      setBusy(upload, false);
-      return setMessage(message, describeError(uploadError));
-    }
+    if (uploadError) throw uploadError;
 
     const { error } = await supabase.from('courses').update({ cover_path: path }).eq('id', course.id);
-    setBusy(upload, false);
     if (error) {
       await removeFiles(BUCKETS.covers, [path]);
-      return setMessage(message, describeError(error));
+      throw error;
     }
 
     await removeFiles(BUCKETS.covers, [current]);
     show(path);
     file.value = '';
-    return setMessage(message, 'Cover updated.', 'success');
+    setMessage(message, 'Cover updated.', 'success');
   });
 
-  remove.addEventListener('click', async () => {
+  onAction(remove, message, 'Removing…', async () => {
     if (!window.confirm('Remove the cover image?')) return;
-    setBusy(remove, true, 'Removing…');
     const { error } = await supabase.from('courses').update({ cover_path: null }).eq('id', course.id);
-    setBusy(remove, false);
-    if (error) {
-      setMessage(message, describeError(error));
-      return;
-    }
+    if (error) throw error;
     await removeFiles(BUCKETS.covers, [current]);
     show(null);
     setMessage(message, 'Cover removed.', 'success');
@@ -699,7 +433,7 @@ function coverSection(course) {
       preview,
       empty,
       field('Image file', file, 'PNG, JPEG or WebP, up to 5 MB. Shown at 16:9.'),
-      el('div', { className: 'form-actions', children: [upload, remove] }),
+      actions(upload, remove),
     ],
   });
 }
@@ -737,7 +471,7 @@ function modulesSection(course, modules) {
       .from('course_modules')
       .insert({ course_id: course.id, title, sort_order: modules.length });
     if (error) throw error;
-    await refresh();
+    await refreshView();
   });
 
   return el('section', {
@@ -747,41 +481,23 @@ function modulesSection(course, modules) {
 }
 
 function moduleCard(module, index, modules, message) {
-  const up = iconButton('↑', 'Move module up', index === 0);
-  const down = iconButton('↓', 'Move module down', index === modules.length - 1);
-  up.addEventListener('click', () => reorder('course_modules', modules, index, -1, message));
-  down.addEventListener('click', () => reorder('course_modules', modules, index, 1, message));
-
-  const editToggle = button('Edit', 'quiet', { 'aria-expanded': 'false' });
-  editToggle.classList.add('btn--sm');
-  const remove = button('Delete', 'quiet');
-  remove.classList.add('btn--sm', 'btn--quiet-danger');
-
+  const edit = smallButton('Edit');
+  const remove = deleteButton();
   const editor = moduleEditor(module);
-  editor.hidden = true;
-  editToggle.addEventListener('click', () => {
-    editor.hidden = !editor.hidden;
-    editToggle.setAttribute('aria-expanded', String(!editor.hidden));
-  });
+  collapsible(`module:${module.id}`, editor, edit);
 
-  remove.addEventListener('click', async () => {
+  onAction(remove, message, '…', async () => {
     const lessonCount = module.lessons.length;
     const prompt = lessonCount
-      ? `Delete “${module.title}” and its ${lessonCount} lesson${lessonCount === 1 ? '' : 's'}? Files uploaded to those lessons are deleted too. This cannot be undone.`
+      ? `Delete “${module.title}” and its ${lessonCount} lesson${lessonCount === 1 ? '' : 's'}? Their files, exercises and student results are deleted too. This cannot be undone.`
       : `Delete “${module.title}”?`;
     if (!window.confirm(prompt)) return;
 
-    setBusy(remove, true, '…');
-    try {
-      const paths = await attachmentPaths(module.lessons.map((lesson) => lesson.id));
-      const { error } = await supabase.from('course_modules').delete().eq('id', module.id);
-      if (error) throw error;
-      await removeFiles(BUCKETS.media, paths);
-      await refresh();
-    } catch (error) {
-      setBusy(remove, false);
-      setMessage(message, describeError(error));
-    }
+    const paths = await lessonFilePaths(module.lessons.map((lesson) => lesson.id));
+    const { error } = await supabase.from('course_modules').delete().eq('id', module.id);
+    if (error) throw error;
+    await removeFiles(BUCKETS.media, paths);
+    await refreshView();
   });
 
   const lessons = el('ol', { className: 'lesson-list', attrs: { role: 'list' } });
@@ -814,12 +530,11 @@ function moduleCard(module, index, modules, message) {
               el('h3', { className: 'module__title', text: module.title }),
             ],
           }),
-          up,
-          down,
+          ...orderButtons('course_modules', modules, index, message, 'module'),
         ],
       }),
       module.description ? el('p', { className: 'text-muted text-sm', text: module.description }) : null,
-      el('div', { className: 'form-actions', children: [editToggle, remove] }),
+      actions(edit, remove),
       editor,
       module.lessons.length
         ? lessons
@@ -833,47 +548,28 @@ function moduleEditor(module) {
   const message = formMessage();
   const title = textInput('title', module.title, { maxlength: 160 });
   const description = textArea('description', module.description, 2);
-  const save = button('Save module', 'primary', { type: 'submit' });
-  save.classList.add('btn--sm');
+  const save = smallButton('Save module', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'module__editor stack',
     attrs: { novalidate: true },
-    children: [
-      message,
-      field('Module title', title),
-      field('Description', description),
-      el('div', { className: 'form-actions', children: [save] }),
-    ],
+    children: [message, field('Module title', title), field('Description', description), actions(save)],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!title.value.trim()) {
-      setMessage(message, 'A module needs a title.');
-      return;
-    }
-    setBusy(save, true, 'Saving…');
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!title.value.trim()) throw invalid('A module needs a title.');
     const { error } = await supabase
       .from('course_modules')
       .update({ title: title.value.trim(), description: description.value.trim() || null })
       .eq('id', module.id);
-    setBusy(save, false);
-    if (error) {
-      setMessage(message, describeError(error));
-      return;
-    }
-    await refresh();
+    if (error) throw error;
+    await refreshView();
+    return 'Saved.';
   });
   return form;
 }
 
 function lessonRow(lesson, index, lessons, message) {
-  const up = iconButton('↑', 'Move lesson up', index === 0);
-  const down = iconButton('↓', 'Move lesson down', index === lessons.length - 1);
-  up.addEventListener('click', () => reorder('lessons', lessons, index, -1, message));
-  down.addEventListener('click', () => reorder('lessons', lessons, index, 1, message));
-
   return el('li', {
     className: 'row',
     children: [
@@ -886,15 +582,14 @@ function lessonRow(lesson, index, lessons, message) {
         ],
       }),
       lesson.is_published ? null : el('span', { className: 'badge badge--warning', text: 'Draft' }),
-      up,
-      down,
+      ...orderButtons('lessons', lessons, index, message, 'lesson'),
     ],
   });
 }
 
 async function deleteCourse(course, modules) {
   const lessonIds = modules.flatMap((module) => module.lessons.map((lesson) => lesson.id));
-  const paths = await attachmentPaths(lessonIds);
+  const paths = await lessonFilePaths(lessonIds);
   const { error } = await supabase.from('courses').delete().eq('id', course.id);
   if (error) throw error;
   await removeFiles(BUCKETS.media, paths);
@@ -905,10 +600,10 @@ async function deleteCourse(course, modules) {
 /* --- Lesson editor ------------------------------------------------------ */
 
 async function viewLesson(ctx, id) {
-  const [lessonResult, attachmentsResult] = await Promise.all([
+  const [lessonResult, attachmentsResult, vocabulary, grammar, exercises] = await Promise.all([
     supabase
       .from('lessons')
-      .select('id, title, description, content, is_published, module_id, course_modules(id, title, course_id, courses(id, title))')
+      .select('id, title, description, content, is_published, module_id, course_modules(id, title, course_id, courses(id, title, level_id))')
       .eq('id', id)
       .single(),
     supabase
@@ -917,6 +612,9 @@ async function viewLesson(ctx, id) {
       .eq('lesson_id', id)
       .order('sort_order')
       .order('created_at'),
+    loadLessonVocabulary(id),
+    loadLessonGrammar(id),
+    loadLessonExercises(id),
   ]);
   if (lessonResult.error) throw lessonResult.error;
   if (attachmentsResult.error) throw attachmentsResult.error;
@@ -930,19 +628,51 @@ async function viewLesson(ctx, id) {
     ctx,
     backLink(`#course/${course.id}`, course.title),
     el('p', { className: 'text-muted text-sm section-gap', text: `Module: ${module.title}` }),
-    lessonForm(lesson),
-    attachmentsSection(lesson, attachmentsResult.data),
+    el('nav', {
+      className: 'jump-links section-gap',
+      attrs: { 'aria-label': 'Lesson sections' },
+      children: [
+        ['#lesson-content', 'Content'],
+        ['#lesson-files', 'Files'],
+        ['#lesson-vocabulary', 'Vocabulary'],
+        ['#lesson-grammar', 'Grammar'],
+        ['#lesson-exercises', 'Exercises'],
+      ].map(([target, label]) => jumpLink(target, label)),
+    }),
+    anchor('lesson-content', lessonForm(lesson)),
+    anchor('lesson-files', attachmentsSection(lesson, attachmentsResult.data)),
+    anchor('lesson-vocabulary', vocabularySection(lesson, course.level_id, vocabulary)),
+    anchor('lesson-grammar', grammarSection(lesson, course.level_id, grammar)),
+    anchor('lesson-exercises', exercisesSection(lesson, exercises)),
     dangerZone(
       'Delete lesson',
-      'This deletes the lesson and every file uploaded to it. It cannot be undone.',
+      'This deletes the lesson with its files, vocabulary, grammar, exercises and every student result for them. It cannot be undone.',
       async () => {
+        const paths = await lessonFilePaths([lesson.id]);
         const { error } = await supabase.from('lessons').delete().eq('id', lesson.id);
         if (error) throw error;
-        await removeFiles(BUCKETS.media, attachmentsResult.data.map((a) => a.storage_path));
+        await removeFiles(BUCKETS.media, paths);
         window.location.hash = `#course/${course.id}`;
       },
     ),
   );
+}
+
+/* The lesson editor is long; these jump within it without touching the
+ * hash, which drives routing. */
+function jumpLink(target, label) {
+  const link = el('a', { className: 'chip', text: label, attrs: { href: target } });
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  return link;
+}
+
+function anchor(id, node) {
+  node.id = id;
+  node.classList.add('scroll-target');
+  return node;
 }
 
 function lessonForm(lesson) {
@@ -962,20 +692,18 @@ function lessonForm(lesson) {
       message,
       field('Title', title),
       field('Short description', description),
-      field('Lesson content', content, 'Plain text. Leave a blank line between paragraphs.'),
+      field(
+        'Lesson content',
+        content,
+        'Plain text — reading passages go here too. Leave a blank line between paragraphs.',
+      ),
       published.node,
-      el('div', { className: 'form-actions', children: [save] }),
+      actions(save),
     ],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setMessage(message, '');
-    if (!title.value.trim()) {
-      setMessage(message, 'A lesson needs a title.');
-      return;
-    }
-    setBusy(save, true, 'Saving…');
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!title.value.trim()) throw invalid('A lesson needs a title.');
     const { error } = await supabase
       .from('lessons')
       .update({
@@ -985,13 +713,9 @@ function lessonForm(lesson) {
         is_published: published.input.checked,
       })
       .eq('id', lesson.id);
-    setBusy(save, false);
-    if (error) {
-      setMessage(message, describeError(error));
-      return;
-    }
+    if (error) throw error;
     setTitle(title.value.trim());
-    setMessage(message, 'Saved.', 'success');
+    return 'Saved.';
   });
   return form;
 }
@@ -1005,9 +729,9 @@ function attachmentsSection(lesson, attachments) {
   if (!attachments.length) {
     list.append(el('p', { className: 'text-muted text-sm', text: 'No files uploaded to this lesson yet.' }));
   }
-  for (const attachment of attachments) {
-    list.append(attachmentRow(attachment, message));
-  }
+  attachments.forEach((attachment, index) => {
+    list.append(attachmentRow(attachment, index, attachments, message));
+  });
 
   const file = el('input', {
     className: 'file-input',
@@ -1021,32 +745,21 @@ function attachmentsSection(lesson, attachments) {
   const title = textInput('title', '', { maxlength: 160, placeholder: 'Optional — defaults to the file name' });
   const upload = button('Upload file', 'primary');
 
-  upload.addEventListener('click', async () => {
-    setMessage(message, '');
+  onAction(upload, message, 'Uploading…', async () => {
     const chosen = file.files[0];
-    if (!chosen) return setMessage(message, 'Choose a file first.');
+    if (!chosen) throw invalid('Choose a file first.');
 
     const mime = normalizedMime(chosen);
     const kind = kindFromMime(mime);
-    if (!kind) {
-      return setMessage(message, 'Upload an image (PNG, JPEG, WebP), a PDF, or audio (MP3, M4A, OGG, WAV, WebM).');
-    }
+    if (!kind) throw invalid('Upload an image (PNG, JPEG, WebP), a PDF, or audio (MP3, M4A, OGG, WAV, WebM).');
     const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS[kind]);
-    if (problem) return setMessage(message, problem);
+    if (problem) throw invalid(problem);
 
-    /* supabase-js sends a File as multipart, where the part carries the
-     * file's own type, so a renamed copy is needed to apply the alias. */
-    const body = mime === chosen.type ? chosen : new File([chosen], chosen.name, { type: mime });
     const path = STORAGE_PATH.lesson(lesson.id, storageName(chosen.name));
-
-    setBusy(upload, true, 'Uploading…');
     const { error: uploadError } = await supabase.storage
       .from(BUCKETS.media)
-      .upload(path, body, { contentType: mime, upsert: false });
-    if (uploadError) {
-      setBusy(upload, false);
-      return setMessage(message, describeError(uploadError));
-    }
+      .upload(path, uploadBody(chosen, mime), { contentType: mime, upsert: false });
+    if (uploadError) throw uploadError;
 
     const { error } = await supabase.from('lesson_attachments').insert({
       lesson_id: lesson.id,
@@ -1059,12 +772,10 @@ function attachmentsSection(lesson, attachments) {
       sort_order: attachments.length,
     });
     if (error) {
-      setBusy(upload, false);
       await removeFiles(BUCKETS.media, [path]);
-      return setMessage(message, describeError(error));
+      throw error;
     }
-    await refresh();
-    return undefined;
+    await refreshView();
   });
 
   return el('section', {
@@ -1073,62 +784,43 @@ function attachmentsSection(lesson, attachments) {
       el('h2', { className: 'section__title', text: 'Files' }),
       el('p', {
         className: 'text-muted text-sm',
-        text: 'Images up to 5 MB, PDFs up to 20 MB, audio up to 50 MB. Only enrolled students can open them.',
+        text: 'Images and audio appear inside the lesson; PDFs open separately. Images up to 5 MB, PDFs up to 20 MB, audio up to 50 MB. Only enrolled students can open them.',
       }),
       message,
       list,
       el('div', {
         className: 'upload-box stack',
-        children: [
-          field('File', file),
-          field('Title', title),
-          el('div', { className: 'form-actions', children: [upload] }),
-        ],
+        children: [field('File', file), field('Title', title), actions(upload)],
       }),
     ],
   });
 }
 
-function attachmentRow(attachment, message) {
-  const open = button('Open', 'quiet');
-  open.classList.add('btn--sm');
-  open.addEventListener('click', () => openSigned(attachment.storage_path, message));
-
-  const editToggle = button('Edit', 'quiet', { 'aria-expanded': 'false' });
-  editToggle.classList.add('btn--sm');
-
-  const remove = button('Delete', 'quiet');
-  remove.classList.add('btn--sm', 'btn--quiet-danger');
-
+function attachmentRow(attachment, index, attachments, message) {
+  const open = smallButton('Open');
+  open.addEventListener('click', () => openSigned(BUCKETS.media, attachment.storage_path, message));
+  const edit = smallButton('Edit');
+  const remove = deleteButton();
   const editor = attachmentEditor(attachment);
-  editor.hidden = true;
-  editToggle.addEventListener('click', () => {
-    editor.hidden = !editor.hidden;
-    editToggle.setAttribute('aria-expanded', String(!editor.hidden));
-  });
+  collapsible(`attachment:${attachment.id}`, editor, edit);
 
-  remove.addEventListener('click', async () => {
+  onAction(remove, message, '…', async () => {
     if (!window.confirm(`Delete “${attachment.title || attachment.file_name}”?`)) return;
-    setBusy(remove, true, '…');
     const { error } = await supabase.from('lesson_attachments').delete().eq('id', attachment.id);
-    if (error) {
-      setBusy(remove, false);
-      setMessage(message, describeError(error));
-      return;
-    }
+    if (error) throw error;
     await removeFiles(BUCKETS.media, [attachment.storage_path]);
-    await refresh();
+    await refreshView();
   });
 
   const detail = [attachment.title ? attachment.file_name : null, formatBytes(attachment.size_bytes)]
     .filter(Boolean)
     .join(' · ');
 
-  return el('div', {
-    className: 'attachment',
+  return el('article', {
+    className: 'entry',
     children: [
       el('div', {
-        className: 'attachment__main',
+        className: 'entry__head',
         children: [
           el('span', { className: 'badge', text: KIND_LABEL[attachment.kind] ?? attachment.kind }),
           el('div', {
@@ -1138,9 +830,10 @@ function attachmentRow(attachment, message) {
               detail ? el('p', { className: 'row__sub', text: detail }) : null,
             ],
           }),
+          ...orderButtons('lesson_attachments', attachments, index, message, 'file'),
         ],
       }),
-      el('div', { className: 'form-actions', children: [open, editToggle, remove] }),
+      actions(open, edit, remove),
       editor,
     ],
   });
@@ -1150,32 +843,26 @@ function attachmentEditor(attachment) {
   const message = formMessage();
   const title = textInput('title', attachment.title, { maxlength: 160 });
   const transcript = attachment.kind === 'audio' ? textArea('transcript', attachment.transcript, 6) : null;
-  const save = button('Save', 'primary', { type: 'submit' });
-  save.classList.add('btn--sm');
+  const save = smallButton('Save', 'primary', { type: 'submit' });
 
   const form = el('form', {
-    className: 'stack',
+    className: 'entry__editor stack',
     attrs: { novalidate: true },
     children: [
       message,
       field('Title', title),
       transcript ? field('Transcript', transcript, 'Shown under the audio player for students.') : null,
-      el('div', { className: 'form-actions', children: [save] }),
+      actions(save),
     ],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    setBusy(save, true, 'Saving…');
+  onSubmit(form, save, message, 'Saving…', async () => {
     const update = { title: title.value.trim() || null };
     if (transcript) update.transcript = transcript.value.trim() || null;
     const { error } = await supabase.from('lesson_attachments').update(update).eq('id', attachment.id);
-    setBusy(save, false);
-    if (error) {
-      setMessage(message, describeError(error));
-      return;
-    }
-    await refresh();
+    if (error) throw error;
+    await refreshView();
+    return 'Saved.';
   });
   return form;
 }
@@ -1209,8 +896,7 @@ function levelCard(level) {
   const message = formMessage();
   const name = textInput('name', level.name, { maxlength: 80 });
   const description = textArea('description', level.description, 3);
-  const save = button('Save', 'primary', { type: 'submit' });
-  save.classList.add('btn--sm');
+  const save = smallButton('Save', 'primary', { type: 'submit' });
   const courses = level.courses?.[0]?.count ?? 0;
 
   const form = el('form', {
@@ -1227,23 +913,18 @@ function levelCard(level) {
       message,
       field('Name', name),
       field('Description', description),
-      el('div', { className: 'form-actions', children: [save] }),
+      actions(save),
     ],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!name.value.trim()) {
-      setMessage(message, 'A level needs a name.');
-      return;
-    }
-    setBusy(save, true, 'Saving…');
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!name.value.trim()) throw invalid('A level needs a name.');
     const { error } = await supabase
       .from('levels')
       .update({ name: name.value.trim(), description: description.value.trim() || null })
       .eq('id', level.id);
-    setBusy(save, false);
-    setMessage(message, error ? describeError(error) : `${level.code} saved.`, error ? 'error' : 'success');
+    if (error) throw error;
+    return `${level.code} saved.`;
   });
   return form;
 }
@@ -1264,98 +945,224 @@ function addLevelForm(missing) {
       message,
       field('Level', code),
       field('Name', name),
-      el('div', { className: 'form-actions', children: [create] }),
+      actions(create),
     ],
   });
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if (!name.value.trim()) {
-      setMessage(message, 'A level needs a name.');
-      return;
-    }
-    setBusy(create, true, 'Adding…');
+  onSubmit(form, create, message, 'Adding…', async () => {
+    if (!name.value.trim()) throw invalid('A level needs a name.');
     const { error } = await supabase.from('levels').insert({
       code: code.value,
       name: name.value.trim(),
       sort_order: CEFR_LEVELS.indexOf(code.value) + 1,
     });
-    setBusy(create, false);
-    if (error) {
-      setMessage(message, describeError(error));
-      return;
-    }
-    await refresh();
+    if (error) throw error;
+    await refreshView();
+    return null;
   });
   return form;
 }
 
 /* --- Students ----------------------------------------------------------- */
 
+function accountBadge(account) {
+  if (account.role === 'admin') return el('span', { className: 'badge', text: 'Admin' });
+  if (account.status === 'suspended') return el('span', { className: 'badge badge--danger', text: 'Suspended' });
+  return el('span', { className: 'badge', text: 'Student' });
+}
+
 async function viewStudents(ctx) {
   setTitle('Students');
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role, status, created_at')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
+  const [profiles, enrolments] = await Promise.all([
+    supabase
+      .from('profiles')
+      .select('id, email, full_name, role, status, created_at')
+      .order('created_at', { ascending: false }),
+    supabase.from('course_enrollments').select('student_id'),
+  ]);
+  if (profiles.error) throw profiles.error;
+  if (enrolments.error) throw enrolments.error;
 
-  const message = formMessage();
+  const enrolled = new Map();
+  for (const row of enrolments.data) enrolled.set(row.student_id, (enrolled.get(row.student_id) ?? 0) + 1);
+
   const list = el('div', { className: 'stack stack--tight' });
-
-  if (!data.length) {
+  if (!profiles.data.length) {
     emptyState(list, { title: 'No accounts yet', text: 'Accounts appear here after people register.' });
   }
 
-  for (const account of data) {
-    const isSelf = account.id === me.id;
-    const suspended = account.status === 'suspended';
-    const toggle = button(suspended ? 'Activate' : 'Suspend', suspended ? 'secondary' : 'danger', {
-      disabled: isSelf,
-      title: isSelf ? 'You cannot suspend your own account' : null,
-    });
-    toggle.classList.add('btn--sm');
-
-    toggle.addEventListener('click', async () => {
-      if (!suspended && !window.confirm(`Suspend ${account.full_name || account.email}? They will be signed out on their next visit.`)) {
-        return;
-      }
-      setBusy(toggle, true, '…');
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ status: suspended ? 'active' : 'suspended' })
-        .eq('id', account.id);
-      if (updateError) {
-        setBusy(toggle, false);
-        setMessage(message, describeError(updateError));
-        return;
-      }
-      await refresh();
-    });
-
-    let badgeClass = 'badge';
-    let badgeText = 'Student';
-    if (account.role === 'admin') {
-      badgeText = 'Admin';
-    } else if (suspended) {
-      badgeClass = 'badge badge--danger';
-      badgeText = 'Suspended';
-    }
-
+  for (const account of profiles.data) {
+    const courses = enrolled.get(account.id) ?? 0;
     list.append(
+      el('a', {
+        className: 'row row--interactive',
+        attrs: { href: `#student/${account.id}` },
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: account.full_name || account.email }),
+              el('p', {
+                className: 'row__sub',
+                text: `${account.email} · ${courses} course${courses === 1 ? '' : 's'} · joined ${formatDate(account.created_at)}`,
+              }),
+            ],
+          }),
+          accountBadge(account),
+        ],
+      }),
+    );
+  }
+
+  paint(ctx, intro('Accounts', 'Students'), list);
+}
+
+async function viewStudent(ctx, id) {
+  const [profileResult, enrolmentsResult, progressResult, attemptsResult] = await Promise.all([
+    supabase.from('profiles').select('id, email, full_name, role, status, created_at').eq('id', id).single(),
+    supabase
+      .from('course_enrollments')
+      .select('enrolled_at, completed_at, courses(id, title, levels(code), course_modules(lessons(id, is_published)))')
+      .eq('student_id', id)
+      .order('enrolled_at', { ascending: false }),
+    supabase
+      .from('lesson_progress')
+      .select('lesson_id, status, last_viewed_at, completed_at, lessons(title)')
+      .eq('student_id', id)
+      .order('last_viewed_at', { ascending: false }),
+    supabase
+      .from('exercise_attempts')
+      .select('id, submitted_at, score, max_score, passed, exercises(title, kind)')
+      .eq('student_id', id)
+      .not('submitted_at', 'is', null)
+      .order('submitted_at', { ascending: false })
+      .limit(30),
+  ]);
+  for (const result of [profileResult, enrolmentsResult, progressResult, attemptsResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const account = profileResult.data;
+  setTitle(account.full_name || account.email);
+
+  const completed = new Set(
+    progressResult.data.filter((row) => row.status === 'completed').map((row) => row.lesson_id),
+  );
+
+  /* Account status */
+  const statusMessage = formMessage();
+  const isSelf = account.id === me.id;
+  const suspended = account.status === 'suspended';
+  const toggle = button(suspended ? 'Activate account' : 'Suspend account', suspended ? 'secondary' : 'danger', {
+    disabled: isSelf,
+    title: isSelf ? 'You cannot suspend your own account' : null,
+  });
+  onAction(toggle, statusMessage, '…', async () => {
+    if (!suspended && !window.confirm(`Suspend ${account.full_name || account.email}? They are signed out on their next visit.`)) {
+      return;
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .update({ status: suspended ? 'active' : 'suspended' })
+      .eq('id', account.id);
+    if (error) throw error;
+    await refreshView();
+  });
+
+  /* Enrolments with progress */
+  const courses = el('div', { className: 'stack stack--tight' });
+  if (!enrolmentsResult.data.length) {
+    courses.append(el('p', { className: 'text-muted text-sm', text: 'Not enrolled in any course.' }));
+  }
+  for (const row of enrolmentsResult.data) {
+    if (!row.courses) continue;
+    const lessonIds = row.courses.course_modules
+      .flatMap((module) => module.lessons)
+      .filter((lesson) => lesson.is_published)
+      .map((lesson) => lesson.id);
+    const done = lessonIds.filter((lessonId) => completed.has(lessonId)).length;
+    const pct = percent(done, lessonIds.length);
+    const fill = el('div', { className: 'progress__fill' });
+    fill.style.width = `${pct}%`;
+    courses.append(
+      el('div', {
+        className: 'card stack stack--tight',
+        children: [
+          el('div', {
+            className: 'module__head',
+            children: [
+              row.courses.levels ? levelChip(row.courses.levels.code) : null,
+              el('a', {
+                className: 'row__title module__heading',
+                text: row.courses.title,
+                attrs: { href: `#course/${row.courses.id}` },
+              }),
+            ],
+          }),
+          el('div', { className: 'progress', attrs: { role: 'presentation' }, children: [fill] }),
+          el('div', {
+            className: 'progress-meta',
+            children: [
+              el('span', { text: `${done} of ${lessonIds.length} lessons` }),
+              el('span', { text: `Enrolled ${formatDate(row.enrolled_at)}` }),
+            ],
+          }),
+        ],
+      }),
+    );
+  }
+
+  /* Results */
+  const results = el('div', { className: 'stack stack--tight' });
+  if (!attemptsResult.data.length) {
+    results.append(el('p', { className: 'text-muted text-sm', text: 'No exercises or tests submitted yet.' }));
+  }
+  for (const attempt of attemptsResult.data) {
+    const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
+    results.append(
+      el('a', {
+        className: 'row row--interactive',
+        attrs: { href: `exercise.html?attempt=${attempt.id}`, target: '_blank', rel: 'noopener' },
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: attempt.exercises?.title ?? 'Exercise' }),
+              el('p', {
+                className: 'row__sub',
+                text: `${attempt.exercises?.kind === 'test' ? 'Test' : 'Exercise'} · ${formatDate(attempt.submitted_at)} · ${Number(attempt.score)} / ${Number(attempt.max_score)}`,
+              }),
+            ],
+          }),
+          el('span', { className: `badge ${attempt.passed ? 'badge--success' : 'badge--danger'}`, text: `${pct}%` }),
+        ],
+      }),
+    );
+  }
+
+  /* Recent lessons */
+  const recent = el('div', { className: 'stack stack--tight' });
+  const recentRows = progressResult.data.slice(0, 8);
+  if (!recentRows.length) {
+    recent.append(el('p', { className: 'text-muted text-sm', text: 'No lessons opened yet.' }));
+  }
+  for (const row of recentRows) {
+    recent.append(
       el('div', {
         className: 'row',
         children: [
           el('div', {
             className: 'row__body',
             children: [
-              el('p', { className: 'row__title', text: account.full_name || account.email }),
-              el('p', { className: 'row__sub', text: `${account.email} · joined ${formatDate(account.created_at)}` }),
+              el('p', { className: 'row__title', text: row.lessons?.title ?? 'Lesson' }),
+              el('p', { className: 'row__sub', text: formatDate(row.last_viewed_at) }),
             ],
           }),
-          el('span', { className: badgeClass, text: badgeText }),
-          toggle,
+          el('span', {
+            className: `badge${row.status === 'completed' ? ' badge--success' : ''}`,
+            text: row.status === 'completed' ? 'Completed' : 'In progress',
+          }),
         ],
       }),
     );
@@ -1363,8 +1170,37 @@ async function viewStudents(ctx) {
 
   paint(
     ctx,
-    intro('Accounts', 'Students', 'Enrolments, progress and results per student arrive with Phase 4.'),
-    message,
-    list,
+    backLink('#students', 'All students'),
+    el('section', {
+      className: 'card stack section',
+      children: [
+        el('div', {
+          className: 'module__head',
+          children: [
+            el('div', {
+              className: 'module__heading',
+              children: [
+                el('h1', { className: 'module__title', text: account.full_name || 'No name given' }),
+                el('p', { className: 'text-muted text-sm', text: `${account.email} · joined ${formatDate(account.created_at)}` }),
+              ],
+            }),
+            accountBadge(account),
+          ],
+        }),
+        statusMessage,
+        account.role === 'admin' ? null : actions(toggle),
+      ],
+    }),
+    el('div', {
+      className: 'stat-row section',
+      children: [
+        stat(String(enrolmentsResult.data.length), 'Courses'),
+        stat(String(completed.size), 'Lessons', 'completed'),
+        stat(String(attemptsResult.data.length), 'Attempts', 'submitted'),
+      ],
+    }),
+    el('section', { className: 'section', children: [sectionHead('Courses and progress'), courses] }),
+    el('section', { className: 'section', children: [sectionHead('Exercise and test results'), results] }),
+    el('section', { className: 'section', children: [sectionHead('Recent lessons'), recent] }),
   );
 }

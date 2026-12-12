@@ -1,0 +1,475 @@
+/* ORBITA — lesson reader
+ *
+ * One lesson: its text, files, vocabulary, grammar and exercises, plus the
+ * student's own controls (mark complete, bookmark) and a pager through the
+ * course. Everything authored in admin is rendered as text, never as markup.
+ */
+
+import { supabase, describeError, openSigned } from './supabase.js';
+import { ROUTES, BUCKETS } from './config.js';
+import { requireAuth } from './auth.js';
+import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param } from './utils.js';
+import { recordLessonView, setLessonComplete, levelChip } from './progress.js';
+import { loadOutline, flattenLessons } from './courses.js';
+
+/* Signed URLs for images and audio rendered inline. An hour comfortably
+ * outlasts a reading session; PDFs are signed on demand when opened. */
+const INLINE_URL_SECONDS = 3600;
+
+export async function initLesson() {
+  const { session } = await requireAuth();
+
+  const host = qs('#lesson');
+  const id = param('id');
+  const studentId = session.user.id;
+
+  try {
+    if (!id) throw new Error('No lesson was specified.');
+
+    const { data: lesson, error } = await supabase
+      .from('lessons')
+      .select('id, title, description, content, course_modules(id, title, course_id, courses(id, title, levels(code)))')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw error;
+
+    /* RLS returns nothing for a lesson the student is not enrolled in or that
+     * is unpublished, so both cases land here. */
+    if (!lesson || !lesson.course_modules?.courses) {
+      clear(host);
+      emptyState(host, {
+        title: 'This lesson is not open to you',
+        text: 'Enrol in its course first, or it may have been unpublished.',
+        action: { label: 'Explore courses', href: ROUTES.explore },
+      });
+      return;
+    }
+
+    const course = lesson.course_modules.courses;
+    document.title = `${lesson.title} · ORBITA`;
+    qs('#lesson-course').textContent = course.title;
+
+    const [modules, attachments, vocabulary, grammar, exercises, progress, bookmark] = await Promise.all([
+      loadOutline(course.id),
+      query(supabase.from('lesson_attachments').select('id, kind, storage_path, file_name, title, transcript, sort_order, created_at').eq('lesson_id', id)),
+      query(supabase.from('vocabulary').select('id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at').eq('lesson_id', id)),
+      query(supabase.from('grammar_topics').select('id, title, explanation, rules, examples, sort_order, created_at').eq('lesson_id', id)),
+      query(supabase.from('exercises').select('id, title, kind, duration_minutes, passing_score, sort_order, created_at').eq('lesson_id', id)),
+      query(supabase.from('lesson_progress').select('status').eq('lesson_id', id).maybeSingle()),
+      query(supabase.from('bookmarks').select('id').eq('lesson_id', id).maybeSingle()),
+    ]);
+
+    const best = await bestScores(exercises.map((exercise) => exercise.id));
+
+    /* Viewing is recorded in the background; failing to record it must not
+     * block reading. */
+    recordLessonView(studentId, id).catch((err) => console.warn('Could not record lesson view', err));
+
+    clear(host);
+    const lessons = flattenLessons(modules);
+    const index = lessons.findIndex((item) => item.id === id);
+
+    host.append(
+      el('div', {
+        className: 'page-intro',
+        children: [
+          el('div', {
+            className: 'card__top',
+            children: [
+              course.levels ? levelChip(course.levels.code) : null,
+              el('span', {
+                className: 'text-muted text-sm',
+                text: index >= 0 ? `${lesson.course_modules.title} · Lesson ${index + 1} of ${lessons.length}` : lesson.course_modules.title,
+              }),
+            ],
+          }),
+          el('h1', { className: 'page-intro__title', text: lesson.title }),
+          lesson.description ? el('p', { className: 'page-intro__lead', text: lesson.description }) : null,
+        ],
+      }),
+    );
+
+    host.append(bookmarkToggle(studentId, id, Boolean(bookmark)));
+
+    const sections = [];
+    if (lesson.content?.trim()) {
+      const prose = el('div', { className: 'prose' });
+      renderParagraphs(prose, lesson.content);
+      sections.push(el('section', { className: 'section', children: [prose] }));
+    }
+
+    const ordered = (rows) => [...rows].sort((a, b) => a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at)));
+
+    if (attachments.length) sections.push(await mediaSection(ordered(attachments)));
+    if (vocabulary.length) sections.push(vocabularySection(ordered(vocabulary), id));
+    if (grammar.length) sections.push(grammarSection(ordered(grammar)));
+    if (exercises.length) sections.push(exercisesSection(ordered(exercises), best));
+
+    if (!sections.length) {
+      sections.push(el('p', { className: 'empty section', text: 'This lesson has no content yet.' }));
+    }
+    host.append(...sections);
+
+    host.append(completeSection(studentId, id, progress?.status === 'completed'));
+    host.append(pager(lessons, index, course.id));
+  } catch (error) {
+    clear(host);
+    host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
+  }
+}
+
+async function query(builder) {
+  const { data, error } = await builder;
+  if (error) throw error;
+  return data;
+}
+
+/* exercise id -> best submitted attempt ({ pct, passed }). */
+async function bestScores(exerciseIds) {
+  const best = new Map();
+  if (!exerciseIds.length) return best;
+  const rows = await query(
+    supabase
+      .from('exercise_attempts')
+      .select('exercise_id, score, max_score, passed')
+      .in('exercise_id', exerciseIds)
+      .not('submitted_at', 'is', null),
+  );
+  for (const row of rows) {
+    const pct = row.max_score > 0 ? Math.round((row.score / row.max_score) * 100) : 0;
+    const current = best.get(row.exercise_id);
+    if (!current || pct > current.pct) best.set(row.exercise_id, { pct, passed: row.passed });
+  }
+  return best;
+}
+
+function sectionTitle(text) {
+  return el('h2', { className: 'section__title section__title--spaced', text });
+}
+
+/* --- Files -------------------------------------------------------------- */
+
+async function mediaSection(attachments) {
+  const inline = attachments.filter((item) => item.kind !== 'pdf').map((item) => item.storage_path);
+  const urls = new Map();
+  if (inline.length) {
+    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrls(inline, INLINE_URL_SECONDS);
+    if (error) throw error;
+    for (const row of data) if (row.signedUrl) urls.set(row.path, row.signedUrl);
+  }
+
+  const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
+  const items = attachments.map((item) => {
+    const label = item.title || item.file_name || 'Untitled file';
+    const url = urls.get(item.storage_path);
+
+    if (item.kind === 'image') {
+      return el('figure', {
+        className: 'media',
+        children: [
+          url
+            ? el('img', { className: 'media__image', attrs: { src: url, alt: item.title ?? '', loading: 'lazy', decoding: 'async' } })
+            : el('p', { className: 'text-muted text-sm', text: 'This image could not be loaded.' }),
+          item.title ? el('figcaption', { className: 'media__caption', text: item.title }) : null,
+        ],
+      });
+    }
+
+    if (item.kind === 'audio') {
+      return el('div', {
+        className: 'media media--panel',
+        children: [
+          el('p', { className: 'media__title', text: label }),
+          url
+            ? el('audio', { className: 'media__audio', attrs: { controls: true, preload: 'metadata', src: url } })
+            : el('p', { className: 'text-muted text-sm', text: 'This recording could not be loaded.' }),
+          item.transcript?.trim()
+            ? el('details', {
+                className: 'transcript',
+                children: [
+                  el('summary', { text: 'Transcript' }),
+                  (() => {
+                    const body = el('div', { className: 'transcript__body' });
+                    renderParagraphs(body, item.transcript);
+                    return body;
+                  })(),
+                ],
+              })
+            : null,
+        ],
+      });
+    }
+
+    const open = el('button', { className: 'btn btn--secondary btn--sm', text: 'Open PDF', attrs: { type: 'button' } });
+    open.addEventListener('click', () => openSigned(BUCKETS.media, item.storage_path, message));
+    return el('div', {
+      className: 'row',
+      children: [
+        el('span', { className: 'file-kind', text: 'PDF', attrs: { 'aria-hidden': 'true' } }),
+        el('div', { className: 'row__body', children: [el('p', { className: 'row__title', text: label })] }),
+        open,
+      ],
+    });
+  });
+
+  return el('section', {
+    className: 'section',
+    children: [sectionTitle('Materials'), message, el('div', { className: 'stack', children: items })],
+  });
+}
+
+/* --- Vocabulary --------------------------------------------------------- */
+
+/* Pronunciation audio is fetched only when asked for, one signed URL at a
+ * time, and the clip is reused for repeat plays. */
+export function pronunciationButton(entry) {
+  if (!entry.audio_path) return null;
+  const button = el('button', {
+    className: 'icon-btn icon-btn--audio',
+    text: '▶',
+    attrs: { type: 'button', 'aria-label': `Play pronunciation of ${entry.term}` },
+  });
+  let audio = null;
+  button.addEventListener('click', async () => {
+    try {
+      if (!audio) {
+        button.disabled = true;
+        const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(entry.audio_path, INLINE_URL_SECONDS);
+        if (error) throw error;
+        audio = new Audio(data.signedUrl);
+      }
+      audio.currentTime = 0;
+      await audio.play();
+    } catch (err) {
+      audio = null;
+      button.title = describeError(err);
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+function vocabularySection(entries, lessonId) {
+  return el('section', {
+    className: 'section',
+    children: [
+      el('div', {
+        className: 'section__head',
+        children: [
+          el('h2', { className: 'section__title', text: 'Vocabulary' }),
+          el('a', { className: 'section__link', text: 'Flashcards', attrs: { href: `${ROUTES.vocabulary}?lesson=${lessonId}` } }),
+        ],
+      }),
+      el('ul', {
+        className: 'stack stack--tight plain-list',
+        attrs: { role: 'list' },
+        children: entries.map((entry) =>
+          el('li', {
+            className: 'word',
+            children: [
+              el('div', {
+                className: 'word__head',
+                children: [
+                  el('div', {
+                    className: 'word__heading',
+                    children: [
+                      el('span', { className: 'word__term', text: entry.term }),
+                      entry.phonetic ? el('span', { className: 'word__phonetic', text: entry.phonetic }) : null,
+                      entry.part_of_speech ? el('span', { className: 'word__pos', text: entry.part_of_speech }) : null,
+                    ],
+                  }),
+                  pronunciationButton(entry),
+                ],
+              }),
+              entry.definition_en ? el('p', { className: 'word__definition', text: entry.definition_en }) : null,
+              entry.meaning_vi ? el('p', { className: 'word__meaning', text: entry.meaning_vi, attrs: { lang: 'vi' } }) : null,
+              entry.example ? el('p', { className: 'word__example', text: entry.example }) : null,
+            ],
+          }),
+        ),
+      }),
+    ],
+  });
+}
+
+/* --- Grammar ------------------------------------------------------------ */
+
+function lines(text) {
+  return String(text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+}
+
+function grammarSection(topics) {
+  return el('section', {
+    className: 'section',
+    children: [
+      sectionTitle('Grammar'),
+      el('div', {
+        className: 'stack',
+        children: topics.map((topic) => {
+          const explanation = el('div', { className: 'prose' });
+          renderParagraphs(explanation, topic.explanation);
+          const rules = lines(topic.rules);
+          const examples = lines(topic.examples);
+          return el('article', {
+            className: 'card stack grammar',
+            children: [
+              el('h3', { className: 'grammar__title', text: topic.title }),
+              topic.explanation?.trim() ? explanation : null,
+              rules.length
+                ? el('div', {
+                    children: [
+                      el('h4', { className: 'grammar__label', text: 'Rules' }),
+                      el('ul', { className: 'grammar__list', children: rules.map((text) => el('li', { text })) }),
+                    ],
+                  })
+                : null,
+              examples.length
+                ? el('div', {
+                    children: [
+                      el('h4', { className: 'grammar__label', text: 'Examples' }),
+                      el('ul', {
+                        className: 'grammar__list grammar__list--examples',
+                        children: examples.map((text) => el('li', { text })),
+                      }),
+                    ],
+                  })
+                : null,
+            ],
+          });
+        }),
+      }),
+    ],
+  });
+}
+
+/* --- Exercises ---------------------------------------------------------- */
+
+function exercisesSection(exercises, best) {
+  return el('section', {
+    className: 'section',
+    children: [
+      sectionTitle('Practice'),
+      el('div', {
+        className: 'stack stack--tight',
+        children: exercises.map((exercise) => {
+          const result = best.get(exercise.id);
+          const sub = [
+            exercise.kind === 'test' ? 'Test' : 'Exercise',
+            exercise.duration_minutes ? formatDuration(exercise.duration_minutes) : null,
+            exercise.passing_score ? `Pass mark ${exercise.passing_score}%` : null,
+          ].filter(Boolean).join(' · ');
+          return el('a', {
+            className: 'row row--interactive',
+            attrs: { href: `${ROUTES.exercise}?id=${exercise.id}` },
+            children: [
+              el('div', {
+                className: 'row__body',
+                children: [el('p', { className: 'row__title', text: exercise.title }), el('p', { className: 'row__sub', text: sub })],
+              }),
+              result
+                ? el('span', {
+                    className: `badge ${result.passed ? 'badge--success' : 'badge--warning'}`,
+                    text: `Best ${result.pct}%`,
+                  })
+                : null,
+              el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+            ],
+          });
+        }),
+      }),
+    ],
+  });
+}
+
+/* --- Student controls --------------------------------------------------- */
+
+function bookmarkToggle(studentId, lessonId, initiallySaved) {
+  let saved = initiallySaved;
+  const button = el('button', { className: 'btn btn--secondary btn--sm', attrs: { type: 'button' } });
+  const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
+
+  const paint = () => {
+    button.textContent = saved ? 'Bookmarked' : 'Bookmark';
+    button.setAttribute('aria-pressed', String(saved));
+  };
+  paint();
+
+  button.addEventListener('click', async () => {
+    setMessage(message, '');
+    button.disabled = true;
+    const { error } = saved
+      ? await supabase.from('bookmarks').delete().eq('lesson_id', lessonId).eq('student_id', studentId)
+      : await supabase.from('bookmarks').insert({ student_id: studentId, lesson_id: lessonId });
+    button.disabled = false;
+    if (error && error.code !== '23505') {
+      setMessage(message, describeError(error));
+      return;
+    }
+    saved = !saved;
+    paint();
+  });
+
+  return el('div', { className: 'lesson-tools section', children: [button, message] });
+}
+
+function completeSection(studentId, lessonId, initiallyDone) {
+  let done = initiallyDone;
+  const button = el('button', { className: 'btn btn--block', attrs: { type: 'button' } });
+  const status = el('p', { className: 'text-muted text-sm text-center', attrs: { role: 'status' } });
+  const message = el('p', { className: 'alert', attrs: { hidden: true } });
+
+  const paint = () => {
+    button.className = `btn btn--block ${done ? 'btn--secondary' : 'btn--primary'}`;
+    button.textContent = done ? 'Mark as not complete' : 'Mark lesson complete';
+    status.textContent = done ? 'You have completed this lesson.' : '';
+    status.hidden = !done;
+  };
+  paint();
+
+  button.addEventListener('click', async () => {
+    setMessage(message, '');
+    setBusy(button, true, 'Saving…');
+    try {
+      await setLessonComplete(studentId, lessonId, !done);
+      done = !done;
+      button.disabled = false;
+      paint();
+    } catch (error) {
+      setBusy(button, false);
+      setMessage(message, describeError(error));
+    }
+  });
+
+  return el('section', { className: 'complete section', children: [status, message, button] });
+}
+
+function pager(lessons, index, courseId) {
+  const prev = index > 0 ? lessons[index - 1] : null;
+  const next = index >= 0 && index < lessons.length - 1 ? lessons[index + 1] : null;
+
+  const link = (lesson, direction) =>
+    el('a', {
+      className: `pager__link pager__link--${direction}`,
+      attrs: { href: `${ROUTES.lesson}?id=${lesson.id}` },
+      children: [
+        el('span', { className: 'pager__label', text: direction === 'prev' ? '← Previous' : 'Next →' }),
+        el('span', { className: 'pager__title', text: lesson.title }),
+      ],
+    });
+
+  return el('nav', {
+    className: 'pager',
+    attrs: { 'aria-label': 'Lessons in this course' },
+    children: [
+      prev ? link(prev, 'prev') : el('span'),
+      next
+        ? link(next, 'next')
+        : el('a', {
+            className: 'pager__link pager__link--next',
+            attrs: { href: `${ROUTES.course}?id=${courseId}` },
+            children: [el('span', { className: 'pager__label', text: 'Finished' }), el('span', { className: 'pager__title', text: 'Back to the course' })],
+          }),
+    ],
+  });
+}
