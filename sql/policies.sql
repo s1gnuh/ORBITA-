@@ -8,6 +8,27 @@
 --             own progress. Never reads correct answers, never writes scores.
 
 -- ---------------------------------------------------------------------------
+-- Table privileges
+-- ---------------------------------------------------------------------------
+-- Two separate gates stand between a request and a row: the SQL GRANT, and
+-- RLS. PostgREST checks the grant first, so without this block every query
+-- fails with 42501 before a single policy is consulted.
+--
+-- The grant is deliberately broad and the policies below do the real work:
+-- that is the Supabase model. anon gets nothing, because every screen in
+-- ORBITA requires a session.
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
+revoke all on all tables in schema public from anon;
+
+-- Same treatment for anything added later, so a new table is not silently
+-- unreachable.
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Enable RLS everywhere
 -- ---------------------------------------------------------------------------
 
