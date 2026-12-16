@@ -343,6 +343,10 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-16_
 
+- **Migration 004 applied** (user, 2026-12-16) and verified from outside:
+  `curriculum_path` and `practice_tasks` both exist and refuse the anon role
+  (`42501 permission denied`, not a missing-function/-relation error), as
+  intended. The CEFR curriculum checklist item 14 below is ready to test.
 - **CEFR curriculum pass (2026-12-16, user's second brief):** migration 004
   (`practice_tasks`, the new columns in §8, `curriculum_path`); `js/path.js`
   (the learning path: level picker, chapter/topic trail, topic sheet),
@@ -357,9 +361,7 @@ _Last updated: 2026-12-16_
   topic sheet, level switch), the pre-004 fallback, lesson practice tasks
   and the My Learning skills card; width × theme audit clean; light and
   dark screenshots checked; admin smoke test covers the task editor and the
-  vocabulary extras. Service worker v8. **Pending:** the user needs to run
-  `sql/migrations/004_cefr_curriculum.sql` in Supabase before any of this is
-  live; until then the app behaves as it did under migration 003.
+  vocabulary extras. Service worker v8.
 - **Migration 003 applied** (user, 2026-12-12) and verified from outside:
   `learning_stats`, `daily_missions`, `log_study_time` and the
   `learning_activity` table exist and refuse the anon role, as intended.
