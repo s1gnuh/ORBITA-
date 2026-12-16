@@ -106,8 +106,8 @@ export async function initDashboard() {
       const empty = el('div');
       emptyState(empty, {
         title: 'Nothing in your orbit yet',
-        text: 'Browse the course catalogue and enrol in the level that fits you.',
-        action: { label: 'Explore courses', href: ROUTES.explore },
+        text: 'Choose your CEFR level in Explore and your path opens its first chapter for you.',
+        action: { label: 'Start your path', href: ROUTES.explore },
       });
       host.append(empty);
       celebrateNew(profile.id, stats);
@@ -181,9 +181,9 @@ export async function initDashboard() {
 
     host.append(
       section(
-        'Your courses',
+        'Your chapters',
         el('div', { className: 'stack card-grid', children: courses.slice(0, 4).map((c) => courseProgressCard(c, progress)) }),
-        courses.length > 4 ? { label: 'All courses', href: ROUTES.myLearning } : null,
+        courses.length > 4 ? { label: 'All chapters', href: ROUTES.myLearning } : null,
       ),
     );
 
@@ -376,7 +376,7 @@ function activityTiles(dueCount, openAttempts) {
     ),
   ];
   if (tiles.length === 1) {
-    tiles.push(tile({ iconName: 'explore', tone: 'explore', eyebrow: 'Explore', title: 'Find a new course', sub: 'From Pre-A1 to C2', href: ROUTES.explore }));
+    tiles.push(tile({ iconName: 'explore', tone: 'explore', eyebrow: 'Explore', title: 'Your learning path', sub: 'Topics from Pre-A1 to C2', href: ROUTES.explore }));
   }
   return tiles;
 }

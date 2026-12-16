@@ -40,6 +40,10 @@ const ICONS = {
   star: ['M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6L12 16.6l-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.8Z'],
   bolt: ['M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z'],
   lock: ['M6.5 11h11v9h-11v-9Z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
+  headphones: ['M4 15v-3a8 8 0 0 1 16 0v3', 'M4 15h3v5H5.5A1.5 1.5 0 0 1 4 18.5V15Z', 'M20 15h-3v5h1.5a1.5 1.5 0 0 0 1.5-1.5V15Z'],
+  mic: ['M12 14.5a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5.5a3 3 0 0 0 3 3Z', 'M6 11.5a6 6 0 0 0 12 0', 'M12 17.5V21', 'M9 21h6'],
+  grammar: ['M5 6h14', 'M5 10.5h9', 'M5 15h14', 'M5 19.5h6'],
+  stop: ['M7 7h10v10H7V7Z'],
   comet: ['M9 21a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z', 'M12.4 13.4 20 5.8', 'M10.3 11.6 15.2 6.7', 'M14.4 15.7l4.9-4.9'],
 };
 
@@ -55,7 +59,7 @@ const STUDENT_NAV = [
  * student one. */
 const ADMIN_NAV = [
   { key: 'admin-overview', label: 'Overview', href: '#overview', icon: 'overview' },
-  { key: 'admin-courses', label: 'Courses', href: '#courses', icon: 'courses' },
+  { key: 'admin-courses', label: 'Chapters', href: '#courses', icon: 'courses' },
   { key: 'admin-levels', label: 'Levels', href: '#levels', icon: 'levels' },
   { key: 'admin-students', label: 'Students', href: '#students', icon: 'students' },
 ];

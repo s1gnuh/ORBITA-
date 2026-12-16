@@ -31,6 +31,7 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 - **Cài đặt được, chạy nhanh.** Service worker lưu sẵn khung ứng dụng (app shell). App chạy toàn màn hình từ màn hình chính trên Android, iOS và máy tính; mục Profile → *Get the app* hướng dẫn cài đặt.
 - **Nội dung là trọng tâm.** Không có tính năng AI, mạng xã hội hay thanh toán. App truyền tải bài học và ghi nhận tiến độ thật.
 - **Động lực từ việc học thật.** XP, mục tiêu hằng ngày, nhiệm vụ hằng ngày, chuỗi ngày học, cấp Orbit và huy hiệu, tất cả được máy chủ tính từ bài học, bài tập và flashcard thực sự đã làm.
+- **Lộ trình theo chuẩn CEFR.** Chọn một cấp độ và đi theo một con đường ngoằn ngoèo gồm các chủ đề, mở dần từng bước khi hoàn thành chủ đề trước. Bài học theo trình tự kỹ năng (từ vựng, ngữ pháp, nghe, đọc, nói, viết, ôn tập); nói và viết được tự đánh giá dựa trên câu trả lời mẫu, không ghi lại hay tải lên gì cả.
 
 ## Tính năng
 
@@ -38,13 +39,15 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 
 | Mục | Chức năng |
 |---|---|
-| **Danh mục khoá học** | Các khoá học đã xuất bản, nhóm theo cấp độ CEFR, có ô tìm kiếm, bộ lọc theo cấp độ, số bài học, ảnh bìa và nhãn *Enrolled* (đã ghi danh). |
-| **Trang khoá học** | Mô tả, mục tiêu học tập, thời lượng dự kiến và toàn bộ dàn bài (chương, bài học), xem được trước khi ghi danh. Sau khi ghi danh có tiến độ và nút *Continue*. |
-| **Trình đọc bài học** | Nội dung bài (từ vựng của bài được tô sáng ngay trong văn bản), hình ảnh, trình phát audio kèm transcript mở rộng được, và PDF mở qua liên kết ký tạm thời. Ngoài ra có từ vựng kèm phát âm, chủ đề ngữ pháp, bài tập liên quan, *Đánh dấu hoàn thành*, bookmark và chuyển bài trước/sau. |
+| **Lộ trình học** | Chọn một cấp độ CEFR; Explore mở ra một con đường ngoằn ngoèo gồm chương và chủ đề của cấp độ đó. Một chủ đề mở ra khi chủ đề trước đã qua (bài đánh giá cuối, hoặc mọi bài học nếu chủ đề không có bài đánh giá); hoàn thành một chương sẽ tự động ghi danh vào chương tiếp theo. Một bảng chủ đề cho xem bài học và bài đánh giá trước khi mở. |
+| **Danh mục chương** | Các chương đã xuất bản, nhóm theo cấp độ CEFR, có ô tìm kiếm, bộ lọc theo cấp độ, số bài học, ảnh bìa và nhãn *Enrolled* (đã ghi danh). |
+| **Trang chương** | Mô tả, mục tiêu học tập, thời lượng dự kiến và toàn bộ dàn bài (chủ đề, bài học), xem được trước khi ghi danh. Sau khi ghi danh có tiến độ và nút *Continue*. |
+| **Trình đọc bài học** | Nội dung bài (từ vựng của bài được tô sáng ngay trong văn bản), hình ảnh, trình phát audio kèm transcript mở rộng được, và PDF mở qua liên kết ký tạm thời. Từ vựng kèm phát âm và, khi có, câu ví dụ tiếng Việt cùng cụm từ đi kèm; chủ đề ngữ pháp; bài tập liên quan; nhãn kỹ năng; *Đánh dấu hoàn thành*, bookmark và chuyển bài trước/sau. |
+| **Luyện nói & viết** | Các bài luyện nói và viết của bài học: tự ghi âm hoặc viết vào ô có lưu nháp, rồi xem câu trả lời mẫu của quản trị viên và tự đánh giá. Bản ghi âm và bài viết không rời khỏi thiết bị. |
 | **Flashcards** | Lặp lại ngắt quãng theo kiểu Anki. Bộ thẻ có thể là một bài học, một khoá học hoặc toàn bộ từ vựng. Mỗi bộ hiển thị số thẻ *New · Learning · To review* (mới · đang học · cần ôn); lật thẻ xong thì tự đánh giá *Again / Hard / Good / Easy*, mỗi mức ghi sẵn lần ôn tiếp theo. Chạm vào thẻ để lật; có phím tắt. |
 | **Bài tập & kiểm tra** | Năm dạng câu hỏi: trắc nghiệm, đúng/sai, điền vào chỗ trống, nối, trả lời ngắn. Thanh tiến độ đếm số câu đã làm, nộp bài luôn có hộp thoại xác nhận, bài có giờ tự nộp khi hết giờ, câu trả lời không mất khi tải lại trang. Kết quả kèm phần xem lại đáp án và giải thích. |
 | **Trang chủ** | Lời chào, vòng mục tiêu hôm nay, học tiếp, thẻ đến hạn và bài tập dở dang, nhiệm vụ hằng ngày, chuỗi ngày học trong tuần, từ vừa học, tiến độ khoá học, bài vừa mở và đã hoàn thành, kết quả gần nhất. Mọi con số đều lấy từ dữ liệu thật. |
-| **My Learning** | Khoá học đã ghi danh, số flashcard đến hạn hôm nay, bài học đã bookmark. |
+| **My Learning** | Chương đã ghi danh, tiến độ theo từng kỹ năng, số flashcard đến hạn hôm nay, bài học đã bookmark. |
 | **Tài khoản** | Đăng nhập, đăng ký và đặt lại mật khẩu qua email, báo lỗi ngay tại ô nhập, nút hiện/ẩn mật khẩu. Trang Profile có tên, giao diện sáng / tối / theo hệ thống và số flashcard mới mỗi ngày. |
 
 ### Dành cho quản trị viên
@@ -52,8 +55,9 @@ ORBITA được xây dựng gọn nhẹ và ổn định một cách có chủ �
 | Mục | Chức năng |
 |---|---|
 | **Tổng quan** | Tổng số học viên, khoá học, bài học, lượt làm bài, và hoạt động gần đây. |
-| **Giáo trình** | Chỉnh sửa bảy cấp độ CEFR. Tạo, sửa, xoá khoá học (có upload ảnh bìa), chương và bài học; sắp xếp thứ tự, chuyển giữa bản nháp và đã xuất bản. |
-| **Nội dung bài học** | Văn bản bài học (đoạn văn thuần, không bao giờ là HTML), upload hình ảnh / PDF / audio thẳng lên Supabase Storage, transcript cho audio, từ vựng (kèm audio phát âm) và chủ đề ngữ pháp. |
+| **Giáo trình** | Chỉnh sửa bảy cấp độ CEFR. Tạo, sửa, xoá chương (có upload ảnh bìa), chủ đề (chủ điểm, nút thêm nhanh 8 bài học theo trình tự chuẩn, bài đánh giá cuối) và bài học (có kỹ năng); sắp xếp thứ tự, chuyển giữa bản nháp và đã xuất bản. |
+| **Nội dung bài học** | Văn bản bài học (đoạn văn thuần, không bao giờ là HTML), upload hình ảnh / PDF / audio thẳng lên Supabase Storage, transcript cho audio, từ vựng (audio phát âm, câu ví dụ tiếng Việt và cụm từ đi kèm) và chủ đề ngữ pháp. |
+| **Luyện nói & viết** | Thêm đề bài kèm audio mẫu (tuỳ chọn) và câu trả lời mẫu; học viên tự đánh giá, không có gì gửi về cho quản trị viên. |
 | **Soạn bài đánh giá** | Bài tập và bài kiểm tra với thời gian làm bài, điểm đạt và số lần làm tối đa. Không cho xuất bản khi còn câu hỏi chưa hoàn chỉnh. Xem kết quả theo từng bài, mở được toàn bộ bài làm. |
 | **Học viên** | Danh sách tài khoản, khoá và mở lại tài khoản, các khoá đã ghi danh, tiến độ từng khoá và kết quả kiểm tra. |
 
@@ -115,6 +119,7 @@ js/
   progress.js  courses.js  lessons.js các trang học viên
   vocabulary.js  srs.js                flashcard và bộ lập lịch
   exercises.js  profile.js
+  path.js  practice.js                 lộ trình CEFR, luyện nói/viết
   admin.js  admin-kit.js               giao diện quản trị
   admin-content.js  admin-exercises.js
 pages/                  mỗi màn hình một file HTML
@@ -152,7 +157,7 @@ Mỗi file đều chạy lại được an toàn.
 | 1 | `sql/schema.sql` | Bảng, index, trigger, bucket lưu trữ |
 | 2 | `sql/policies.sql` | Quyền, Row Level Security, chính sách lưu trữ |
 | 3 | `sql/seed.sql` | Bảy cấp độ CEFR |
-| 4 | `sql/functions.sql` | Dàn bài khoá học, API đánh giá và API phần thưởng |
+| 4 | `sql/functions.sql` | Dàn bài khoá học, API đánh giá, API phần thưởng và API giáo trình |
 
 Với cơ sở dữ liệu tạo trước một thay đổi về sau, chạy thêm các file trong
 `sql/migrations/` theo thứ tự số. Cài mới thì không cần.

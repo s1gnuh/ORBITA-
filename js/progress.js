@@ -12,6 +12,7 @@ import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, formatDate, percent } from './utils.js';
 import { endOfToday } from './srs.js';
 import { loadStats, orbitFor, badges, badgeTile, weekStrip, countUp } from './gamify.js';
+import { loadPath, skillBars } from './path.js';
 
 /* --- Data --------------------------------------------------------------- */
 
@@ -272,7 +273,7 @@ export async function initMyLearning() {
 
   const host = qs('#my-learning');
   try {
-    const [courses, progress, bookmarks, vocabulary, started, due, stats] = await Promise.all([
+    const [courses, progress, bookmarks, vocabulary, started, due, stats, path] = await Promise.all([
       loadEnrolledCourses(),
       loadProgress(),
       supabase
@@ -288,18 +289,25 @@ export async function initMyLearning() {
         .neq('state', 'new')
         .lte('due_at', endOfToday().toISOString()),
       loadStats(profile.id),
+      /* The path is optional here: without migration 004, or on any error, the
+         skills card is simply left out. */
+      loadPath().catch(() => null),
     ]);
     for (const result of [bookmarks, vocabulary, started, due]) if (result.error) throw result.error;
 
     clear(host);
     if (stats) host.append(...progressSections(stats));
+    const skills = path?.level ? skillBars(path.skills) : null;
+    if (skills) {
+      host.append(section(`Skills · ${path.level.code}`, el('div', { className: 'card', children: [skills] }), { label: 'Your path', href: ROUTES.explore }));
+    }
 
     if (!courses.length) {
       const empty = el('div');
       emptyState(empty, {
         title: 'You have not enrolled yet',
         text: 'Everything you enrol in will be collected here.',
-        action: { label: 'Explore courses', href: ROUTES.explore },
+        action: { label: 'Start your path', href: ROUTES.explore },
       });
       host.append(empty);
       return;
@@ -307,7 +315,7 @@ export async function initMyLearning() {
 
     host.append(
       section(
-        'Courses',
+        'Chapters',
         el('div', { className: 'stack card-grid', children: courses.map((c) => courseProgressCard(c, progress)) }),
       ),
     );

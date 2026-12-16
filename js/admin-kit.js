@@ -363,15 +363,18 @@ export async function removeFiles(bucket, paths) {
  * pronunciation audio of their vocabulary. */
 export async function lessonFilePaths(lessonIds) {
   if (!lessonIds.length) return [];
-  const [attachments, vocabulary] = await Promise.all([
+  const [attachments, vocabulary, tasks] = await Promise.all([
     supabase.from('lesson_attachments').select('storage_path').in('lesson_id', lessonIds),
     supabase.from('vocabulary').select('audio_path').in('lesson_id', lessonIds).not('audio_path', 'is', null),
+    supabase.from('practice_tasks').select('audio_path').in('lesson_id', lessonIds).not('audio_path', 'is', null),
   ]);
   if (attachments.error) throw attachments.error;
   if (vocabulary.error) throw vocabulary.error;
   return [
     ...attachments.data.map((row) => row.storage_path),
     ...vocabulary.data.map((row) => row.audio_path),
+    /* practice_tasks exists once migration 004 has run */
+    ...(tasks.error ? [] : tasks.data.map((row) => row.audio_path)),
   ];
 }
 

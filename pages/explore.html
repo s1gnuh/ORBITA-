@@ -74,18 +74,22 @@
     </header>
 
     <main class="app-main">
-      <div class="page-intro">
+      <div class="path" id="path" data-enter>
+        <div class="skeleton skeleton--card"></div>
+      </div>
+
+      <div class="page-intro" id="catalogue-intro">
         <span class="page-intro__eyebrow">Catalogue</span>
-        <h1 class="page-intro__title">Find your level</h1>
+        <h2 class="page-intro__title">Browse all chapters</h2>
         <p class="page-intro__lead">
-          Courses are grouped by CEFR level, from Pre-A1 through C2.
+          Every published chapter, grouped by CEFR level from Pre-A1 through C2.
         </p>
       </div>
 
       <div class="search section-gap" role="search">
-        <label class="visually-hidden" for="course-search">Search courses</label>
+        <label class="visually-hidden" for="course-search">Search chapters</label>
         <input class="input search__input" id="course-search" type="search" enterkeyhint="search"
-               placeholder="Search courses" autocomplete="off" spellcheck="false">
+               placeholder="Search chapters" autocomplete="off" spellcheck="false">
       </div>
 
       <div class="chip-row section-gap" id="level-filters" role="group" aria-label="Filter by level"></div>

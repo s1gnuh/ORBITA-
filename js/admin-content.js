@@ -1,4 +1,4 @@
-/* ORBITA — vocabulary and grammar authoring
+/* ORBITA — vocabulary, grammar, and speaking and writing task authoring
  *
  * Both live inside the lesson editor: every entry belongs to one lesson and
  * inherits its course's CEFR level, which keeps the content tree the single
@@ -21,10 +21,10 @@ const PARTS_OF_SPEECH = [
 
 /* --- Vocabulary --------------------------------------------------------- */
 
-export async function loadLessonVocabulary(lessonId) {
+export async function loadLessonVocabulary(lessonId, curriculum = false) {
   const { data, error } = await supabase
     .from('vocabulary')
-    .select('id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order')
+    .select(`id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, ${curriculum ? 'example_vi, collocations, ' : ''}sort_order`)
     .eq('lesson_id', lessonId)
     .order('sort_order')
     .order('created_at');
@@ -32,14 +32,14 @@ export async function loadLessonVocabulary(lessonId) {
   return data;
 }
 
-export function vocabularySection(lesson, levelId, entries) {
+export function vocabularySection(lesson, levelId, entries, curriculum = false) {
   const message = formMessage();
   const list = el('div', { className: 'stack stack--tight' });
 
   if (!entries.length) {
     list.append(el('p', { className: 'text-muted text-sm', text: 'No vocabulary in this lesson yet.' }));
   }
-  entries.forEach((entry, index) => list.append(vocabularyCard(entry, index, entries, message)));
+  entries.forEach((entry, index) => list.append(vocabularyCard(entry, index, entries, message, curriculum)));
 
   const add = inlineCreate('New word or phrase', 'Add word', async (term) => {
     const { data, error } = await supabase
@@ -67,10 +67,10 @@ export function vocabularySection(lesson, levelId, entries) {
   });
 }
 
-function vocabularyCard(entry, index, entries, message) {
+function vocabularyCard(entry, index, entries, message, curriculum) {
   const edit = smallButton('Edit');
   const remove = deleteButton();
-  const editor = vocabularyEditor(entry);
+  const editor = vocabularyEditor(entry, curriculum);
   collapsible(`vocab:${entry.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
@@ -105,7 +105,7 @@ function vocabularyCard(entry, index, entries, message) {
   });
 }
 
-function vocabularyEditor(entry) {
+function vocabularyEditor(entry, curriculum) {
   const message = formMessage();
   const term = textInput('term', entry.term, { maxlength: 120 });
   const phonetic = textInput('phonetic', entry.phonetic, { maxlength: 120, placeholder: '/ˈɔːrbɪt/' });
@@ -117,6 +117,9 @@ function vocabularyEditor(entry) {
   const definition = textArea('definition', entry.definition_en, 2);
   const meaning = textInput('meaning', entry.meaning_vi, { maxlength: 240, lang: 'vi' });
   const example = textArea('example', entry.example, 2);
+  const exampleVi = curriculum ? textArea('example_vi', entry.example_vi, 2) : null;
+  if (exampleVi) exampleVi.lang = 'vi';
+  const collocations = curriculum ? textArea('collocations', entry.collocations, 3) : null;
   const save = smallButton('Save word', 'primary', { type: 'submit' });
 
   const form = el('form', {
@@ -130,6 +133,8 @@ function vocabularyEditor(entry) {
       field('English definition', definition),
       field('Vietnamese meaning', meaning),
       field('Example sentence', example),
+      exampleVi ? field('Example in Vietnamese', exampleVi, 'The translation of the example sentence.') : null,
+      collocations ? field('Collocations', collocations, 'One per line, e.g. “make a decision”.') : null,
       actions(save),
       pronunciationControl(entry),
     ],
@@ -146,6 +151,7 @@ function vocabularyEditor(entry) {
         definition_en: definition.value.trim() || null,
         meaning_vi: meaning.value.trim() || null,
         example: example.value.trim() || null,
+        ...(curriculum ? { example_vi: exampleVi.value.trim() || null, collocations: collocations.value.trim() || null } : {}),
       })
       .eq('id', entry.id);
     if (error) throw error;
@@ -329,4 +335,197 @@ function grammarEditor(topic) {
     return 'Saved.';
   });
   return form;
+}
+
+/* --- Speaking and writing tasks ----------------------------------------------
+ * Prompts with a model answer (practice_tasks, migration 004). Students
+ * practise and rate themselves; their recordings and writing never reach
+ * the server, so there is nothing here to review.
+ */
+
+const TASK_KINDS = [
+  { value: 'repeat', label: 'Listen and repeat', hint: 'Upload the model audio; the prompt is the line to repeat.' },
+  { value: 'speaking', label: 'Speaking prompt', hint: 'A question or situation to answer aloud.' },
+  { value: 'writing', label: 'Writing task', hint: 'A sentence, an email or a longer assignment.' },
+];
+const kindLabel = (value) => TASK_KINDS.find((k) => k.value === value)?.label ?? value;
+
+export async function loadLessonTasks(lessonId) {
+  const { data, error } = await supabase
+    .from('practice_tasks')
+    .select('id, kind, prompt, model_answer, audio_path, sort_order')
+    .eq('lesson_id', lessonId)
+    .order('sort_order')
+    .order('created_at');
+  if (error) throw error;
+  return data;
+}
+
+export function tasksSection(lesson, tasks) {
+  const message = formMessage();
+  const list = el('div', { className: 'stack stack--tight' });
+  if (!tasks.length) {
+    list.append(el('p', { className: 'text-muted text-sm', text: 'No speaking or writing tasks in this lesson yet.' }));
+  }
+  tasks.forEach((task, index) => list.append(taskCard(lesson, task, index, tasks, message)));
+
+  const kind = selectInput('new-task-kind', TASK_KINDS.map((k) => ({ value: k.value, label: k.label })), 'speaking');
+  kind.setAttribute('aria-label', 'Task type');
+  const add = inlineCreate('Prompt, e.g. “Describe your family.”', 'Add task', async (prompt) => {
+    const { data, error } = await supabase
+      .from('practice_tasks')
+      .insert({ lesson_id: lesson.id, kind: kind.value, prompt, sort_order: tasks.length })
+      .select('id')
+      .single();
+    if (error) throw error;
+    expand(`task:${data.id}`);
+    await refresh();
+  });
+
+  return el('section', {
+    className: 'card stack section',
+    children: [
+      sectionHead('Speaking and writing'),
+      el('p', {
+        className: 'text-muted text-sm',
+        text: 'Students answer, compare with your model answer and assess themselves. Their recordings and writing stay on their device.',
+      }),
+      message,
+      list,
+      field('New task type', kind),
+      add,
+    ],
+  });
+}
+
+function taskCard(lesson, task, index, tasks, message) {
+  const edit = smallButton('Edit');
+  const remove = deleteButton();
+  const editor = taskEditor(lesson, task);
+  collapsible(`task:${task.id}`, editor, edit);
+
+  onAction(remove, message, '…', async () => {
+    if (!(await confirmDelete('Delete this task?', 'The prompt, model answer and any model audio are removed.'))) return;
+    const { error } = await supabase.from('practice_tasks').delete().eq('id', task.id);
+    if (error) throw error;
+    await removeFiles(BUCKETS.media, [task.audio_path]);
+    await refresh();
+  });
+
+  return el('article', {
+    className: 'entry',
+    children: [
+      el('div', {
+        className: 'entry__head',
+        children: [
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: kindLabel(task.kind) }),
+              el('p', { className: 'entry__prompt', text: task.prompt }),
+            ],
+          }),
+          ...orderButtons('practice_tasks', tasks, index, message, 'task'),
+        ],
+      }),
+      actions(edit, remove),
+      editor,
+    ],
+  });
+}
+
+function taskEditor(lesson, task) {
+  const message = formMessage();
+  const kind = selectInput('kind', TASK_KINDS.map((k) => ({ value: k.value, label: k.label })), task.kind);
+  const prompt = textArea('prompt', task.prompt, 3);
+  const model = textArea('model', task.model_answer, 4);
+  const save = smallButton('Save task', 'primary', { type: 'submit' });
+  const hint = () => TASK_KINDS.find((k) => k.value === kind.value)?.hint ?? '';
+  const kindField = field('Type', kind, hint());
+  kind.addEventListener('change', () => {
+    const help = kindField.querySelector('.field__hint');
+    if (help) help.textContent = hint();
+  });
+
+  const form = el('form', {
+    className: 'entry__editor stack',
+    attrs: { novalidate: true },
+    children: [
+      message,
+      kindField,
+      field('Prompt', prompt, 'Plain text. Leave a blank line between paragraphs.'),
+      field('Model answer', model, 'Shown after the student has tried. For listen-and-repeat, the text of the audio.'),
+      actions(save),
+      taskAudioControl(lesson, task),
+    ],
+  });
+
+  onSubmit(form, save, message, 'Saving…', async () => {
+    if (!prompt.value.trim()) throw invalid('A task needs a prompt.');
+    const { error } = await supabase
+      .from('practice_tasks')
+      .update({ kind: kind.value, prompt: prompt.value.trim(), model_answer: model.value.trim() || null })
+      .eq('id', task.id);
+    if (error) throw error;
+    await refresh();
+    return 'Saved.';
+  });
+  return form;
+}
+
+function taskAudioControl(lesson, task) {
+  const message = formMessage();
+  const file = el('input', {
+    className: 'file-input',
+    attrs: { type: 'file', 'aria-label': 'Model audio', accept: [...UPLOAD_LIMITS.audio.mime, '.mp3', '.m4a', '.wav'].join(',') },
+  });
+  const upload = smallButton(task.audio_path ? 'Replace audio' : 'Upload audio', 'secondary');
+  const play = smallButton('Play', 'quiet', { hidden: !task.audio_path });
+  const remove = deleteButton('Remove audio');
+  remove.hidden = !task.audio_path;
+
+  onAction(play, message, '…', async () => {
+    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(task.audio_path, 300);
+    if (error) throw error;
+    await new Audio(data.signedUrl).play();
+  });
+
+  onAction(upload, message, 'Uploading…', async () => {
+    const chosen = file.files[0];
+    if (!chosen) throw invalid('Choose an audio file first.');
+    const mime = normalizedMime(chosen);
+    const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS.audio);
+    if (problem) throw invalid(problem);
+
+    const path = STORAGE_PATH.taskAudio(lesson.id, storageName(chosen.name));
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKETS.media)
+      .upload(path, uploadBody(chosen, mime), { contentType: mime, upsert: false });
+    if (uploadError) throw uploadError;
+
+    const { error } = await supabase.from('practice_tasks').update({ audio_path: path }).eq('id', task.id);
+    if (error) {
+      await removeFiles(BUCKETS.media, [path]);
+      throw error;
+    }
+    await removeFiles(BUCKETS.media, [task.audio_path]);
+    await refresh();
+  });
+
+  onAction(remove, message, '…', async () => {
+    const { error } = await supabase.from('practice_tasks').update({ audio_path: null }).eq('id', task.id);
+    if (error) throw error;
+    await removeFiles(BUCKETS.media, [task.audio_path]);
+    await refresh();
+  });
+
+  return el('div', {
+    className: 'upload-box stack stack--tight',
+    children: [
+      el('p', { className: 'field__label', text: 'Model audio (optional)' }),
+      message,
+      file,
+      actions(upload, play, remove),
+    ],
+  });
 }

@@ -6,7 +6,7 @@
  */
 
 import { supabase, describeError, openSigned } from './supabase.js';
-import { ROUTES, BUCKETS } from './config.js';
+import { ROUTES, BUCKETS, skillInfo } from './config.js';
 import { requireAuth } from './auth.js';
 import { icon } from './navigation.js';
 import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param } from './utils.js';
@@ -14,6 +14,8 @@ import { recordLessonView, setLessonComplete, levelChip } from './progress.js';
 import { loadOutline, flattenLessons } from './courses.js';
 import { checkRewards, trackStudyTime } from './gamify.js';
 import { haptic } from './ui.js';
+import { curriculumReady } from './path.js';
+import { practiceSection, taskAudioUrls } from './practice.js';
 
 /* Signed URLs for images and audio rendered inline. An hour comfortably
  * outlasts a reading session; PDFs are signed on demand when opened. */
@@ -30,9 +32,13 @@ export async function initLesson() {
   try {
     if (!id) throw new Error('No lesson was specified.');
 
+    /* The curriculum columns exist only once migration 004 has run. */
+    const curriculum = await curriculumReady();
     const { data: lesson, error } = await supabase
       .from('lessons')
-      .select('id, title, description, content, course_modules(id, title, course_id, courses(id, title, levels(code)))')
+      .select(curriculum
+        ? 'id, title, description, content, skill, course_modules(id, title, subject, course_id, courses(id, title, levels(code)))'
+        : 'id, title, description, content, course_modules(id, title, course_id, courses(id, title, levels(code)))')
       .eq('id', id)
       .maybeSingle();
     if (error) throw error;
@@ -43,8 +49,8 @@ export async function initLesson() {
       clear(host);
       emptyState(host, {
         title: 'This lesson is not open to you',
-        text: 'Enrol in its course first, or it may have been unpublished.',
-        action: { label: 'Explore courses', href: ROUTES.explore },
+        text: 'Open its chapter from your path first, or it may have been unpublished.',
+        action: { label: 'Open your path', href: ROUTES.explore },
       });
       return;
     }
@@ -53,14 +59,17 @@ export async function initLesson() {
     document.title = `${lesson.title} · ORBITA`;
     qs('#lesson-course').textContent = course.title;
 
-    const [modules, attachments, vocabulary, grammar, exercises, progress, bookmark] = await Promise.all([
+    const [modules, attachments, vocabulary, grammar, exercises, progress, bookmark, tasks] = await Promise.all([
       loadOutline(course.id),
       query(supabase.from('lesson_attachments').select('id, kind, storage_path, file_name, title, transcript, sort_order, created_at').eq('lesson_id', id)),
-      query(supabase.from('vocabulary').select('id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at').eq('lesson_id', id)),
+      query(supabase.from('vocabulary').select(`id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, ${curriculum ? 'example_vi, collocations, ' : ''}sort_order, created_at`).eq('lesson_id', id)),
       query(supabase.from('grammar_topics').select('id, title, explanation, rules, examples, sort_order, created_at').eq('lesson_id', id)),
       query(supabase.from('exercises').select('id, title, kind, duration_minutes, passing_score, sort_order, created_at').eq('lesson_id', id)),
       query(supabase.from('lesson_progress').select('status').eq('lesson_id', id).maybeSingle()),
       query(supabase.from('bookmarks').select('id').eq('lesson_id', id).maybeSingle()),
+      curriculum
+        ? query(supabase.from('practice_tasks').select('id, kind, prompt, model_answer, audio_path, sort_order, created_at').eq('lesson_id', id))
+        : Promise.resolve([]),
     ]);
 
     const best = await bestScores(exercises.map((exercise) => exercise.id));
@@ -73,6 +82,7 @@ export async function initLesson() {
     const lessons = flattenLessons(modules);
     const index = lessons.findIndex((item) => item.id === id);
 
+    const skill = skillInfo(lesson.skill);
     host.append(
       el('div', {
         className: 'page-intro',
@@ -81,6 +91,9 @@ export async function initLesson() {
             className: 'card__top',
             children: [
               course.levels ? levelChip(course.levels.code) : null,
+              skill
+                ? el('span', { className: `skill-pill skill-pill--${skill.key}`, children: [icon(skill.icon), el('span', { text: skill.long })] })
+                : null,
               el('span', {
                 className: 'text-muted text-sm',
                 text: index >= 0 ? `${lesson.course_modules.title} · Lesson ${index + 1} of ${lessons.length}` : lesson.course_modules.title,
@@ -108,6 +121,7 @@ export async function initLesson() {
     if (vocabulary.length) sections.push(vocabularySection(ordered(vocabulary), id));
     if (vocabulary.length && sections[0]?.querySelector('.prose')) highlightVocabulary(sections[0].querySelector('.prose'), vocabulary);
     if (grammar.length) sections.push(grammarSection(ordered(grammar)));
+    if (tasks.length) sections.push(practiceSection(ordered(tasks), await taskAudioUrls(tasks, INLINE_URL_SECONDS)));
     if (exercises.length) sections.push(exercisesSection(ordered(exercises), best));
 
     if (!sections.length) {
@@ -291,9 +305,29 @@ function vocabularySection(entries, lessonId) {
               entry.definition_en ? el('p', { className: 'word__definition', text: entry.definition_en }) : null,
               entry.meaning_vi ? el('p', { className: 'word__meaning', text: entry.meaning_vi, attrs: { lang: 'vi' } }) : null,
               entry.example ? el('p', { className: 'word__example', text: entry.example }) : null,
+              entry.example_vi ? el('p', { className: 'word__example-vi', text: entry.example_vi, attrs: { lang: 'vi' } }) : null,
+              collocationList(entry.collocations),
             ],
           }),
         ),
+      }),
+    ],
+  });
+}
+
+/* Collocations are entered one per line (or comma separated) and shown as
+ * a row of small chips. */
+export function collocationList(text) {
+  const items = String(text ?? '').split(/[\n,;]/).map((item) => item.trim()).filter(Boolean);
+  if (!items.length) return null;
+  return el('div', {
+    className: 'collocations',
+    children: [
+      el('span', { className: 'collocations__label', text: 'Collocations' }),
+      el('ul', {
+        className: 'collocations__list plain-list',
+        attrs: { role: 'list' },
+        children: items.map((item) => el('li', { className: 'collocations__item', text: item })),
       }),
     ],
   });
@@ -538,7 +572,7 @@ function pager(lessons, index, courseId) {
         : el('a', {
             className: 'pager__link pager__link--next',
             attrs: { href: `${ROUTES.course}?id=${courseId}` },
-            children: [el('span', { className: 'pager__label', text: 'Finished' }), el('span', { className: 'pager__title', text: 'Back to the course' })],
+            children: [el('span', { className: 'pager__label', text: 'Finished' }), el('span', { className: 'pager__title', text: 'Back to the chapter' })],
           }),
     ],
   });

@@ -32,6 +32,7 @@ It is built deliberately small and dependable:
 - **Installable and fast.** A service worker caches the app shell. The app runs full-screen from the home screen on Android, iOS and desktop; Profile → *Get the app* offers the install.
 - **Content first.** No AI features, social feeds or payments. The app delivers lessons and records real progress.
 - **Motivation from real work.** XP, a daily goal, daily missions, streaks, Orbit levels and badges, all counted on the server from lessons, exercises and flashcards actually done.
+- **A guided CEFR path.** Pick a level and follow a winding trail of topics, each opened by finishing the one before it. Lessons follow a skill sequence (vocabulary, grammar, listening, reading, speaking, writing, review); speaking and writing are self-assessed against a model answer, with nothing recorded or uploaded.
 
 ## Features
 
@@ -39,13 +40,15 @@ It is built deliberately small and dependable:
 
 | Area | What it does |
 |---|---|
-| **Catalogue** | Published courses grouped by CEFR level, with search, level filters, lesson counts, cover images and an *Enrolled* marker. |
-| **Course page** | Description, learning objectives, estimated duration and the full module and lesson outline, visible before enrolling. Shows progress and *Continue* after enrolling. |
-| **Lesson reader** | Lesson text with the lesson's vocabulary highlighted in place, inline images, an audio player with expandable transcript, and PDFs opened through short-lived signed links. Also vocabulary with pronunciation, grammar topics, related exercises, *Mark complete*, bookmarks and previous/next navigation. |
+| **Learning path** | Pick a CEFR level; Explore opens on a winding trail of that level's chapters and topics. A topic unlocks when the one before it is passed (its final assessment, or every lesson if it has none); finishing a chapter enrols you in the next one automatically. A topic sheet shows its lessons and assessment before you open it. |
+| **Catalogue** | Published chapters grouped by CEFR level, with search, level filters, lesson counts, cover images and an *Enrolled* marker. |
+| **Chapter page** | Description, learning objectives, estimated duration and the full topic and lesson outline, visible before enrolling. Shows progress and *Continue* after enrolling. |
+| **Lesson reader** | Lesson text with the lesson's vocabulary highlighted in place, inline images, an audio player with expandable transcript, and PDFs opened through short-lived signed links. Vocabulary with pronunciation and, once a word has one, a Vietnamese example and collocations; grammar topics; related exercises; a skill pill; *Mark complete*, bookmarks and previous/next navigation. |
+| **Speaking & writing practice** | A lesson's speaking and writing tasks: record yourself or write in a box that keeps your draft, then reveal the admin's model answer and rate yourself. Recordings and writing never leave the device. |
 | **Flashcards** | Anki-style spaced repetition. Decks cover a lesson, a course or all vocabulary. Each deck shows *New · Learning · To review* counts; you reveal the answer, then rate recall *Again / Hard / Good / Easy*, and every rating shows its next interval. Tap the card to turn it; keyboard shortcuts are included. |
 | **Exercises & tests** | Five question types: multiple choice, true/false, fill in the blank, matching, short answer. A progress bar tracks answered questions, submitting asks for confirmation, timed attempts auto-submit at zero, and answers survive a reload. Results come with a full answer review and explanations. |
 | **Home** | Greeting, today's goal ring, continue learning, cards due and unfinished exercises, daily missions, the streak week, recently studied words, course progress, recent and completed lessons, latest results. Every figure comes from real records. |
-| **My Learning** | Enrolled courses, flashcards due today, bookmarked lessons. |
+| **My Learning** | Enrolled chapters, progress by skill, flashcards due today, bookmarked lessons. |
 | **Account** | Sign in, register and password reset by email, with inline validation and a show-password toggle. Profile holds your name, light / dark / system theme and how many new flashcards to introduce a day. |
 
 ### For administrators
@@ -53,8 +56,9 @@ It is built deliberately small and dependable:
 | Area | What it does |
 |---|---|
 | **Overview** | Student, course, lesson and attempt totals, plus recent activity. |
-| **Curriculum** | Edit the seven CEFR levels. Full CRUD for courses (with cover upload), modules and lessons, with reordering and draft/published states. |
-| **Lesson content** | Lesson text (plain paragraphs, never HTML), image / PDF / audio uploads straight to Supabase Storage, audio transcripts, vocabulary (with pronunciation audio) and grammar topics. |
+| **Curriculum** | Edit the seven CEFR levels. Full CRUD for chapters (with cover upload), topics (subject, a one-click standard 8-lesson sequence, a final assessment) and lessons (with a skill), with reordering and draft/published states. |
+| **Lesson content** | Lesson text (plain paragraphs, never HTML), image / PDF / audio uploads straight to Supabase Storage, audio transcripts, vocabulary (pronunciation audio, a Vietnamese example and collocations) and grammar topics. |
+| **Speaking & writing** | Add prompts with an optional model audio and a model answer; students self-assess, nothing comes back to admin. |
 | **Assessment authoring** | Exercises and tests with duration, pass mark and attempt limit. Publishing is blocked while any question is incomplete. Per-exercise results, each with the full attempt review. |
 | **Students** | Account list, suspend and reactivate, enrolments, per-course progress and exam results. |
 
@@ -116,6 +120,7 @@ js/
   progress.js  courses.js  lessons.js student pages
   vocabulary.js  srs.js                flashcards and scheduler
   exercises.js  profile.js
+  path.js  practice.js                 CEFR path, speaking/writing practice
   admin.js  admin-kit.js               admin interface
   admin-content.js  admin-exercises.js
 pages/                  one HTML file per screen
@@ -153,7 +158,7 @@ Each one is safe to re-run.
 | 1 | `sql/schema.sql` | Tables, indexes, triggers, storage buckets |
 | 2 | `sql/policies.sql` | Grants, Row Level Security, storage policies |
 | 3 | `sql/seed.sql` | The seven CEFR levels |
-| 4 | `sql/functions.sql` | Course outline, assessment and rewards API |
+| 4 | `sql/functions.sql` | Course outline, assessment, rewards and curriculum API |
 
 For a database created before a later change, also run the files in
 `sql/migrations/` in numeric order. A fresh install does not need them.

@@ -12,7 +12,8 @@ import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { qs, el, clear, emptyState, setMessage, param, formatDate } from './utils.js';
 import { loadOutline, flattenLessons } from './courses.js';
-import { pronunciationButton } from './lessons.js';
+import { pronunciationButton, collocationList } from './lessons.js';
+import { curriculumReady } from './path.js';
 import { getDailyNewCards } from './preferences.js';
 import { haptic, debounce } from './ui.js';
 import { loadStats, checkRewards, trackStudyTime, xpChip, cometIcon } from './gamify.js';
@@ -21,6 +22,8 @@ import {
 } from './srs.js';
 
 const WORD_FIELDS = 'id, lesson_id, term, phonetic, audio_path, part_of_speech, definition_en, meaning_vi, example, sort_order, created_at';
+/* With migration 004, words also carry a Vietnamese example and collocations. */
+const wordFields = async () => ((await curriculumReady()) ? `${WORD_FIELDS}, example_vi, collocations` : WORD_FIELDS);
 const CARD_FIELDS = 'vocabulary_id, state, step, ease, interval_days, due_at, reps, lapses, last_reviewed_at';
 const STATE_LABELS = { new: 'New', learning: 'Learning', relearning: 'Relearning', review: 'Review' };
 
@@ -83,7 +86,7 @@ async function loadWords(lessonId, courseId) {
 
   if (lessonId) {
     const [words, lesson] = await Promise.all([
-      supabase.from('vocabulary').select(WORD_FIELDS).eq('lesson_id', lessonId),
+      supabase.from('vocabulary').select(await wordFields()).eq('lesson_id', lessonId),
       supabase.from('lessons').select('title').eq('id', lessonId).maybeSingle(),
     ]);
     if (words.error) throw words.error;
@@ -101,14 +104,14 @@ async function loadWords(lessonId, courseId) {
     const position = new Map(lessons.map((lesson, i) => [lesson.id, i]));
     if (!lessons.length) return { words: [], scope: course.data?.title ?? 'Course' };
 
-    const { data, error } = await supabase.from('vocabulary').select(WORD_FIELDS).in('lesson_id', lessons.map((l) => l.id));
+    const { data, error } = await supabase.from('vocabulary').select(await wordFields()).in('lesson_id', lessons.map((l) => l.id));
     if (error) throw error;
     /* Course order first, then each lesson's own word order. */
     const words = order(data).sort((a, b) => (position.get(a.lesson_id) ?? 0) - (position.get(b.lesson_id) ?? 0));
     return { words, scope: course.data ? `Course · ${course.data.title}` : 'Course' };
   }
 
-  const { data, error } = await supabase.from('vocabulary').select(WORD_FIELDS).order('created_at');
+  const { data, error } = await supabase.from('vocabulary').select(await wordFields()).order('created_at');
   if (error) throw error;
   return { words: order(data), scope: 'All your vocabulary' };
 }
@@ -264,6 +267,8 @@ function startSession() {
         word.meaning_vi ? el('p', { className: 'flashcard__meaning', text: word.meaning_vi, attrs: { lang: 'vi' } }) : null,
         word.definition_en ? el('p', { className: 'flashcard__definition', text: word.definition_en }) : null,
         word.example ? el('p', { className: 'word__example', text: word.example }) : null,
+        word.example_vi ? el('p', { className: 'word__example-vi', text: word.example_vi, attrs: { lang: 'vi' } }) : null,
+        collocationList(word.collocations),
       ],
     });
 

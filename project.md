@@ -120,6 +120,19 @@ Level -> Course -> Module -> Lesson -> Exercise
 
 A lesson holds learning material and optional exercises.
 
+**CEFR curriculum (migration 004, §13):** the `courses` and `course_modules`
+tables are shown to everyone as **Chapter** and **Topic** — no new tables, a
+UI rename plus a topic `subject` and a per-lesson `skill`. A student picks a
+current CEFR level in a level picker; `curriculum_path()` then lists that
+level's chapters and auto-enrols the student in each one as it unlocks. A
+topic unlocks when the one before it is complete: its final assessment
+(`course_modules.assessment_exercise_id`) passed, or, if it has none, every
+lesson in it done. The default lesson sequence a chapter's topic follows is
+Vocabulary Intro, Vocabulary Practice, Grammar in Context, Listening,
+Reading, Speaking, Writing, Review & Assessment (`js/config.js` `SKILLS`);
+admins can reorder or depart from it per topic. Explore hosts the path above
+the existing catalogue; My Learning shows progress by skill.
+
 ## 7. Feature scope
 
 **Courses** — title, description, CEFR level, cover image, learning objectives,
@@ -168,6 +181,14 @@ weekly goal (5 goal days) and achievements. Flashcard sessions end on a
 summary with the XP earned; exercises go one question at a time and the
 result shows the XP earned.
 
+**Speaking and writing practice** (migration 004, §13) — `practice_tasks`:
+an admin prompt with an optional model audio (repeat/speaking) and a model
+answer, attached to a lesson. Students answer (recording stays in the page
+as a blob URL; writing drafts live in `localStorage`), reveal the model
+answer, and rate themselves Needs practice / Getting there / Confident
+(also `localStorage`, per device). Nothing a student produces is uploaded or
+stored for admin review — self-assessment only, by design.
+
 **Admin dashboard** — separate interface.
 _Overview:_ total students, courses, lessons, recent activity.
 _Content:_ levels, courses, modules, lessons, materials, vocabulary, grammar,
@@ -188,6 +209,10 @@ Supabase PostgreSQL. Core tables:
 - **Progress** — `lesson_progress`, `bookmarks`, `vocabulary_progress`,
   `learning_activity` (append-only XP log, written only by triggers and
   `log_study_time`; migration 003)
+- **Curriculum** (migration 004) — `practice_tasks` (speaking/writing
+  prompts per lesson); new columns `profiles.current_level_id`,
+  `course_modules.subject`, `course_modules.assessment_exercise_id`,
+  `lessons.skill`, `vocabulary.example_vi`, `vocabulary.collocations`
 
 Rules: UUID primary keys; explicit foreign keys; indexes on lookup and FK
 columns; CHECK constraints where values are enumerable; `created_at` and
@@ -203,7 +228,8 @@ before them (a fresh install already gets them from `schema.sql`). `functions.sq
 migration 002) and the assessment API (`exercise_overview`,
 `start_exercise_attempt`, `submit_exercise_attempt`, `attempt_review`) and
 the rewards API (`learning_stats`, `daily_missions`, `log_study_time`, plus
-the logging triggers; also migration 003).
+the logging triggers; also migration 003), and the curriculum API
+(`curriculum_path`, internal `curriculum_topics`; also migration 004).
 
 ## 9. UI/UX
 
@@ -270,7 +296,10 @@ Complete and test each phase before starting the next.
       images/audio/PDF, transcripts, vocabulary with pronunciation, grammar,
       practice list, mark complete, bookmark, previous/next), vocabulary
       Anki-style flashcards (deck overview, study session, SM-2 scheduling
-      in `js/srs.js`) per lesson / course / everything.
+      in `js/srs.js`) per lesson / course / everything. CEFR curriculum
+      layer on top (`js/path.js`, `js/practice.js`, migration 004): the
+      learning path on Explore, speaking/writing practice tasks in the
+      lesson reader, per-skill progress in My Learning.
 - [~] **Phase 4 — Assessment and progress.** Exercise intro, timed and
       untimed attempts with resume, server-side grading, result and full
       review; Home (continue, courses, recent, completed, latest results) and
@@ -290,12 +319,12 @@ css/     reset.css variables.css global.css components.css responsive.css
 js/      head.js (classic, render-blocking) app.js entry.js pwa.js native.js
          config.js supabase.js auth.js navigation.js ui.js preferences.js
          utils.js srs.js progress.js home.js gamify.js courses.js lessons.js vocabulary.js
-         exercises.js profile.js admin.js admin-kit.js admin-content.js
-         admin-exercises.js
+         exercises.js profile.js path.js practice.js admin.js admin-kit.js
+         admin-content.js admin-exercises.js
 pages/   login.html register.html dashboard.html explore.html my-learning.html
          course.html lesson.html vocabulary.html exercise.html profile.html
          admin.html
-sql/     schema.sql policies.sql seed.sql functions.sql
+sql/     schema.sql policies.sql seed.sql functions.sql, migrations/
 tools/   make-icons.mjs, README.md (vendoring steps). Not deployed.
 ```
 
@@ -312,8 +341,25 @@ deployment through Vercel succeeds.
 
 ## 12. Current state
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-16_
 
+- **CEFR curriculum pass (2026-12-16, user's second brief):** migration 004
+  (`practice_tasks`, the new columns in §8, `curriculum_path`); `js/path.js`
+  (the learning path: level picker, chapter/topic trail, topic sheet),
+  `js/practice.js` (speaking/writing tasks, self-rating), admin tooling for
+  both (chapter/topic renaming, the standard-sequence button, the task
+  editor with audio upload, the Vietnamese example and collocations fields).
+  Explore now opens on the path with the catalogue below it; My Learning
+  gained a Skills card. Degrades gracefully before migration 004 is run:
+  `curriculumReady()` gates every new column and RPC, so the app works
+  exactly as before until then. Tested in PGlite on both fresh and upgrade
+  paths; jsdom harness covers the path (level picker, chapter/topic states,
+  topic sheet, level switch), the pre-004 fallback, lesson practice tasks
+  and the My Learning skills card; width × theme audit clean; light and
+  dark screenshots checked; admin smoke test covers the task editor and the
+  vocabulary extras. Service worker v8. **Pending:** the user needs to run
+  `sql/migrations/004_cefr_curriculum.sql` in Supabase before any of this is
+  live; until then the app behaves as it did under migration 003.
 - **Migration 003 applied** (user, 2026-12-12) and verified from outside:
   `learning_stats`, `daily_missions`, `log_study_time` and the
   `learning_activity` table exist and refuse the anon role, as intended.
@@ -401,6 +447,20 @@ _Last updated: 2026-12-12_
       On an iPhone, add ORBITA to the Home Screen (after this deploy; an
       earlier install keeps its old blank start) and open it: the sage mark
       on cream appears while it loads, on a dark background in Dark Mode.
+  14. CEFR curriculum (after migration 004): on Explore, pick a level — the
+      path appears with its chapters and a winding trail of topic stops;
+      the current stop is flagged and scrolled into view; a locked topic's
+      sheet explains why and has no lesson links; finishing a topic's
+      lessons and passing its final assessment opens the next one and, at a
+      chapter's end, enrols the student in the next chapter automatically;
+      "Change level" switches the path without losing progress in either
+      level. A lesson shows its skill pill, a Vietnamese example and
+      collocations on new words, and a "Speak and write" section if the
+      admin added tasks: recording and the model answer work, a writing
+      draft survives a reload, and the three self-rating buttons remember
+      the choice. My Learning shows the Skills card. In admin, add the
+      standard 8-lesson sequence to an empty topic, pick a topic's final
+      assessment, and add a speaking/writing task with model audio.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
@@ -664,6 +724,25 @@ _Last updated: 2026-12-12_
   admin review). ORBITA builds the structure and admin tooling; all
   vocabulary, passages, dialogues and audio are entered by administrators
   (no generated content).
+
+- **2026-12-16** — CEFR curriculum, build decisions. A topic lock is
+  UI-level, not an RLS rule on `lessons`/`exercises`: a locked topic's
+  lessons are already reachable by direct link (same as any lesson in a
+  course the student is enrolled in today), but the path and the topic
+  sheet never link to them, and `curriculum_path()` reports `unlocked:
+  false` so every surface agrees. _Why:_ real content gating would mean a
+  second, parallel RLS model on top of enrolment, for a rule (lesson order)
+  that is really a UI concern. Explore hosts the path above the existing
+  catalogue, rather than a new tab, so there is one browsing screen, not
+  two; the catalogue's own heading promotes itself to the page's `<h1>`
+  when the path is hidden (no migration 004 yet, or no level chosen; a
+  level picker takes its place first). Admin gets one button, "Add the
+  standard lesson sequence", that drafts the 8 `SKILLS` lessons into an
+  empty topic in one step, because typing the same 8 titles into every
+  topic by hand was the realistic alternative. A topic's final assessment
+  is any exercise that belongs to one of its lessons, enforced by a
+  trigger, not a free-standing exercise picker, so it can never point
+  outside the topic it gates.
 
 ### Open questions
 - UI copy language: English-only interface, or Vietnamese interface with English

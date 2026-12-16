@@ -25,6 +25,8 @@ export const STORAGE_PATH = {
   cover: (courseId, fileName) => `courses/${courseId}/${fileName}`,
   lesson: (lessonId, fileName) => `lessons/${lessonId}/${fileName}`,
   vocabAudio: (vocabularyId, fileName) => `vocabulary/${vocabularyId}/${fileName}`,
+  /* under the lesson's folder, so the enrolment storage policy covers it */
+  taskAudio: (lessonId, fileName) => `lessons/${lessonId}/tasks/${fileName}`,
 };
 
 export const UPLOAD_LIMITS = {
@@ -38,6 +40,21 @@ export const UPLOAD_LIMITS = {
 };
 
 export const CEFR_LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+/* A lesson's place in a topic's sequence (lessons.skill, migration 004), in
+ * the suggested order. Admins choose and reorder freely. */
+export const SKILLS = [
+  { key: 'vocabulary', label: 'Vocabulary', long: 'Vocabulary introduction', icon: 'cards' },
+  { key: 'practice', label: 'Practice', long: 'Vocabulary practice', icon: 'star' },
+  { key: 'grammar', label: 'Grammar', long: 'Grammar in context', icon: 'grammar' },
+  { key: 'listening', label: 'Listening', long: 'Listening', icon: 'headphones' },
+  { key: 'reading', label: 'Reading', long: 'Reading', icon: 'learning' },
+  { key: 'speaking', label: 'Speaking', long: 'Speaking', icon: 'mic' },
+  { key: 'writing', label: 'Writing', long: 'Writing', icon: 'pencil' },
+  { key: 'review', label: 'Review', long: 'Review and assessment', icon: 'target' },
+];
+
+export const skillInfo = (key) => SKILLS.find((skill) => skill.key === key) ?? null;
 
 export const ROUTES = {
   home: '/pages/dashboard.html',

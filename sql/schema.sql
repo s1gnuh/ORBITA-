@@ -312,6 +312,90 @@ create table if not exists public.learning_activity (
 );
 
 -- ---------------------------------------------------------------------------
+-- CEFR curriculum (migration 004)
+-- ---------------------------------------------------------------------------
+-- A course is a chapter and a course module is a topic (the UI says so).
+-- These columns are added here rather than in the table definitions above
+-- because they reference tables defined later in this file.
+
+alter table public.profiles
+  add column if not exists current_level_id uuid references public.levels (id) on delete set null;
+
+alter table public.course_modules
+  add column if not exists subject text;
+alter table public.course_modules
+  add column if not exists assessment_exercise_id uuid references public.exercises (id) on delete set null;
+
+alter table public.lessons
+  add column if not exists skill text;
+
+alter table public.vocabulary
+  add column if not exists example_vi text;
+alter table public.vocabulary
+  add column if not exists collocations text;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'course_modules_subject_check') then
+    alter table public.course_modules
+      add constraint course_modules_subject_check check (subject is null or char_length(subject) <= 80);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'lessons_skill_check') then
+    alter table public.lessons
+      add constraint lessons_skill_check check (skill is null or skill in (
+        'vocabulary', 'practice', 'grammar', 'listening', 'reading', 'speaking', 'writing', 'review'));
+  end if;
+end;
+$$;
+
+
+-- Speaking and writing tasks. kind: 'repeat' (listen to audio_path, then
+-- record yourself), 'speaking' (answer a prompt aloud), 'writing' (a
+-- sentence, an email, an assignment). Students assess themselves against
+-- model_answer; recordings and drafts never leave their device.
+create table if not exists public.practice_tasks (
+  id           uuid primary key default gen_random_uuid(),
+  lesson_id    uuid not null references public.lessons (id) on delete cascade,
+  kind         text not null check (kind in ('repeat', 'speaking', 'writing')),
+  prompt       text not null check (char_length(prompt) between 1 and 4000),
+  model_answer text check (model_answer is null or char_length(model_answer) <= 8000),
+  audio_path   text,
+  sort_order   integer not null default 0,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+
+
+-- A topic's final assessment must be an exercise inside that topic.
+create or replace function public.check_topic_assessment()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.assessment_exercise_id is not null and not exists (
+    select 1
+      from public.exercises x
+      join public.lessons l on l.id = x.lesson_id
+     where x.id = new.assessment_exercise_id and l.module_id = new.id
+  ) then
+    raise exception 'The final assessment must be an exercise in one of this topic''s lessons.'
+      using errcode = 'P0001';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists check_topic_assessment on public.course_modules;
+create trigger check_topic_assessment
+  before insert or update of assessment_exercise_id on public.course_modules
+  for each row execute function public.check_topic_assessment();
+
+revoke execute on function public.check_topic_assessment() from public, anon, authenticated;
+
+
+-- ---------------------------------------------------------------------------
 -- Policy helper functions
 -- ---------------------------------------------------------------------------
 -- Defined after the tables they read, because a `language sql` body is parsed
@@ -377,6 +461,8 @@ create index if not exists idx_answers_attempt              on public.exercise_a
 create index if not exists idx_lesson_progress_student      on public.lesson_progress (student_id, last_viewed_at desc);
 create index if not exists idx_lesson_progress_lesson       on public.lesson_progress (lesson_id);
 create index if not exists idx_bookmarks_student            on public.bookmarks (student_id, created_at desc);
+create index if not exists idx_modules_assessment           on public.course_modules (assessment_exercise_id);
+create index if not exists idx_practice_tasks_lesson        on public.practice_tasks (lesson_id, sort_order);
 create index if not exists idx_activity_student             on public.learning_activity (student_id, occurred_at desc);
 create index if not exists idx_activity_source              on public.learning_activity (student_id, kind, source_id);
 -- A lesson earns its XP once, however often it is un-ticked and ticked again.
@@ -394,7 +480,7 @@ begin
   foreach t in array array[
     'profiles', 'levels', 'courses', 'course_modules', 'lessons',
     'vocabulary', 'vocabulary_progress', 'grammar_topics',
-    'exercises', 'questions'
+    'exercises', 'questions', 'practice_tasks'
   ]
   loop
     execute format('drop trigger if exists set_updated_at on public.%I', t);

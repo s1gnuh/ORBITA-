@@ -804,6 +804,193 @@ grant execute on function public.log_study_time(integer)    to authenticated;
 grant execute on function public.learning_stats()           to authenticated;
 
 -- ---------------------------------------------------------------------------
+-- CEFR curriculum path (also migration 004)
+-- ---------------------------------------------------------------------------
+
+do $$
+begin
+  if to_regclass('public.practice_tasks') is null
+     or not exists (select 1 from information_schema.columns
+                     where table_schema = 'public' and table_name = 'profiles' and column_name = 'current_level_id') then
+    raise exception 'Run sql/migrations/004_cefr_curriculum.sql first, then this file again (or skip it: the migration already contains these functions).';
+  end if;
+end;
+$$;
+
+-- Every topic of a level's published chapters, in path order, with the
+-- student's progress and whether it is open. Internal: curriculum_path()
+-- is the API.
+create or replace function public.curriculum_topics(p_student uuid, p_level uuid)
+returns table (
+  chapter_id     uuid,
+  topic_id       uuid,
+  seq            integer,
+  lessons_total  integer,
+  lessons_done   integer,
+  exercise_id    uuid,
+  assessment     text,
+  passed         boolean,
+  best_pct       integer,
+  completed      boolean,
+  empty          boolean,
+  unlocked       boolean
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with topics as (
+    select m.id, m.course_id, m.assessment_exercise_id,
+           row_number() over (order by c.sort_order, c.created_at, m.sort_order, m.created_at)::integer as seq
+      from public.course_modules m
+      join public.courses c on c.id = m.course_id
+     where c.level_id = p_level and c.is_published
+  ),
+  counts as (
+    select t.id,
+           count(l.id)::integer as total,
+           count(l.id) filter (where exists (
+             select 1 from public.lesson_progress p
+              where p.lesson_id = l.id and p.student_id = p_student and p.status = 'completed'))::integer as done
+      from topics t
+      left join public.lessons l on l.module_id = t.id and l.is_published
+     group by t.id
+  ),
+  assess as (
+    select t.id, x.id as exercise_id, x.title,
+           exists (select 1 from public.exercise_attempts a
+                    where a.exercise_id = x.id and a.student_id = p_student and a.passed) as passed,
+           (select max(round(100 * a.score / a.max_score))::integer
+              from public.exercise_attempts a
+             where a.exercise_id = x.id and a.student_id = p_student
+               and a.submitted_at is not null and a.max_score > 0) as best_pct
+      from topics t
+      join public.exercises x on x.id = t.assessment_exercise_id and x.is_published
+      join public.lessons l on l.id = x.lesson_id and l.module_id = t.id and l.is_published
+  ),
+  state as (
+    select t.course_id, t.id, t.seq, c.total, c.done,
+           a.exercise_id, a.title, coalesce(a.passed, false) as passed, a.best_pct,
+           case when a.exercise_id is not null then coalesce(a.passed, false)
+                else c.total > 0 and c.done = c.total end as completed,
+           c.total = 0 and a.exercise_id is null as empty
+      from topics t
+      join counts c on c.id = t.id
+      left join assess a on a.id = t.id
+  )
+  select s.course_id, s.id, s.seq, s.total, s.done, s.exercise_id, s.title,
+         s.passed, s.best_pct, s.completed, s.empty,
+         coalesce(bool_and(s.completed or s.empty) over (
+           order by s.seq rows between unbounded preceding and 1 preceding), true)
+    from state s
+   order by s.seq;
+$$;
+
+-- The learning path of a level (by default the student's current level):
+-- chapters, topics, lessons and their state, plus progress per skill.
+-- For the student's own current level, every chapter that has an open topic
+-- is enrolled automatically, so its lessons can be opened.
+create or replace function public.curriculum_path(p_level_id uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid     uuid := auth.uid();
+  v_current uuid;
+  v_level   uuid;
+begin
+  if v_uid is null then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+
+  select current_level_id into v_current from public.profiles where id = v_uid;
+  v_level := coalesce(p_level_id, v_current);
+  if v_level is null then
+    return jsonb_build_object('level', null, 'current_level_id', null, 'chapters', '[]'::jsonb, 'skills', '[]'::jsonb);
+  end if;
+
+  if v_level = v_current and not public.is_admin() then
+    insert into public.course_enrollments (student_id, course_id)
+    select distinct v_uid, t.chapter_id
+      from public.curriculum_topics(v_uid, v_level) t
+     where t.unlocked
+    on conflict (student_id, course_id) do nothing;
+  end if;
+
+  return (
+    with t as (
+      select * from public.curriculum_topics(v_uid, v_level)
+    ),
+    lesson_rows as (
+      select l.id, l.module_id, l.title, l.skill, l.sort_order, l.created_at,
+             exists (select 1 from public.lesson_progress p
+                      where p.lesson_id = l.id and p.student_id = v_uid and p.status = 'completed') as done
+        from public.lessons l
+        join t on t.topic_id = l.module_id
+       where l.is_published
+    )
+    select jsonb_build_object(
+      'current_level_id', v_current,
+      'level', (select jsonb_build_object('id', v.id, 'code', v.code, 'name', v.name, 'description', v.description)
+                  from public.levels v where v.id = v_level),
+      'chapters', coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 'id', c.id,
+                 'title', c.title,
+                 'description', c.description,
+                 'cover_path', c.cover_path,
+                 'enrolled', exists (select 1 from public.course_enrollments e
+                                      where e.course_id = c.id and e.student_id = v_uid),
+                 'unlocked', coalesce((select bool_or(t.unlocked) from t where t.chapter_id = c.id), false),
+                 'completed', coalesce((select bool_and(t.completed or t.empty) and bool_or(not t.empty)
+                                          from t where t.chapter_id = c.id), false),
+                 'topics', coalesce((
+                   select jsonb_agg(jsonb_build_object(
+                            'id', m.id,
+                            'title', m.title,
+                            'subject', m.subject,
+                            'description', m.description,
+                            'position', t.seq,
+                            'unlocked', t.unlocked,
+                            'completed', t.completed,
+                            'empty', t.empty,
+                            'lessons_total', t.lessons_total,
+                            'lessons_done', t.lessons_done,
+                            'assessment', case when t.exercise_id is null then null else jsonb_build_object(
+                              'exercise_id', t.exercise_id, 'title', t.assessment,
+                              'passed', t.passed, 'best_pct', t.best_pct) end,
+                            'lessons', coalesce((
+                              select jsonb_agg(jsonb_build_object(
+                                       'id', lr.id, 'title', lr.title, 'skill', lr.skill, 'done', lr.done)
+                                     order by lr.sort_order, lr.created_at)
+                                from lesson_rows lr where lr.module_id = m.id), '[]'::jsonb))
+                          order by t.seq)
+                     from t join public.course_modules m on m.id = t.topic_id
+                    where t.chapter_id = c.id), '[]'::jsonb))
+               order by c.sort_order, c.created_at)
+          from public.courses c
+         where c.level_id = v_level and c.is_published), '[]'::jsonb),
+      'skills', coalesce((
+        select jsonb_agg(jsonb_build_object('skill', s.skill, 'total', s.total, 'done', s.done) order by s.skill)
+          from (
+            select lr.skill, count(*)::integer as total, count(*) filter (where lr.done)::integer as done
+              from lesson_rows lr
+             where lr.skill is not null
+             group by lr.skill
+          ) s), '[]'::jsonb)
+    )
+  );
+end;
+$$;
+
+revoke execute on function public.curriculum_topics(uuid, uuid)       from public, anon, authenticated;
+revoke execute on function public.curriculum_path(uuid)               from public, anon;
+grant execute on function public.curriculum_path(uuid)                to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Execute privileges
 -- ---------------------------------------------------------------------------
 -- Internal helpers are reachable only from inside the functions above, which

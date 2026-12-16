@@ -50,6 +50,7 @@ alter table public.exercise_answers    enable row level security;
 alter table public.lesson_progress     enable row level security;
 alter table public.bookmarks           enable row level security;
 alter table public.learning_activity   enable row level security;
+alter table public.practice_tasks      enable row level security;
 
 -- ---------------------------------------------------------------------------
 -- profiles
@@ -239,6 +240,16 @@ create policy grammar_select_enrolled on public.grammar_topics
     or lesson_id is null
     or public.is_enrolled_in_lesson(lesson_id)
   );
+
+drop policy if exists practice_tasks_select_enrolled on public.practice_tasks;
+create policy practice_tasks_select_enrolled on public.practice_tasks
+  for select to authenticated
+  using (public.is_admin() or public.is_enrolled_in_lesson(lesson_id));
+
+drop policy if exists practice_tasks_write_admin on public.practice_tasks;
+create policy practice_tasks_write_admin on public.practice_tasks
+  for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists grammar_write_admin on public.grammar_topics;
 create policy grammar_write_admin on public.grammar_topics

@@ -7,6 +7,7 @@ import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, setMessage, setBusy, formatDuration, param } from './utils.js';
 import { debounce } from './ui.js';
 import { loadProgress, summarise, progressBar, levelChip, courseCover } from './progress.js';
+import { renderPath } from './path.js';
 
 /* Module and lesson titles in reading order, via the course_outline function
  * (sql/functions.sql), which works before enrolment. */
@@ -43,6 +44,16 @@ export async function initExplore() {
   const search = qs('#course-search');
   const status = qs('#catalogue-status');
 
+  /* The student's path comes first; the full catalogue follows it. */
+  renderPath(qs('#path'), session.user.id).then(() => {
+    /* No path (curriculum not installed): the catalogue is the page, so its
+     * heading becomes the page's h1. */
+    const heading = qs('#catalogue-intro .page-intro__title');
+    if (qs('#path').hidden && heading?.tagName === 'H2') {
+      heading.replaceWith(el('h1', { className: heading.className, text: heading.textContent }));
+    }
+  });
+
   try {
     const [courses, enrolments, counts] = await Promise.all([
       supabase
@@ -67,8 +78,8 @@ export async function initExplore() {
       filters.hidden = true;
       search.closest('.search').hidden = true;
       emptyState(list, {
-        title: 'No courses published yet',
-        text: 'Courses appear here as soon as an administrator publishes them.',
+        title: 'No chapters published yet',
+        text: 'Chapters appear here as soon as an administrator publishes them.',
       });
       return;
     }
@@ -93,11 +104,11 @@ export async function initExplore() {
     const render = () => {
       clear(list);
       const shown = all.filter((course) => (active === 'all' || course.levels?.code === active) && matches(course));
-      status.textContent = `${shown.length} course${shown.length === 1 ? '' : 's'} shown`;
+      status.textContent = `${shown.length} chapter${shown.length === 1 ? '' : 's'} shown`;
       if (!shown.length) {
         emptyState(list, query
-          ? { title: 'No courses match your search', text: 'Try a different word, or clear the search to see every course.' }
-          : { title: `No ${active} courses yet`, text: 'Try another level.' });
+          ? { title: 'No chapters match your search', text: 'Try a different word, or clear the search to see every chapter.' }
+          : { title: `No ${active} chapters yet`, text: 'Try another level.' });
         return;
       }
       for (const course of shown) list.append(catalogueCard(course, enrolled.has(course.id), lessonCounts.get(course.id)));
@@ -197,9 +208,9 @@ export async function initCourse() {
     if (!course) {
       clear(host);
       emptyState(host, {
-        title: 'Course not available',
-        text: 'It may have been unpublished. Browse the catalogue for current courses.',
-        action: { label: 'Explore courses', href: ROUTES.explore },
+        title: 'Chapter not available',
+        text: 'It may have been unpublished. Your path in Explore shows the current chapters.',
+        action: { label: 'Open your path', href: ROUTES.explore },
       });
       return;
     }
@@ -223,7 +234,7 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
   const objectives = (course.objectives ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
   const meta = [
     formatDuration(course.estimated_minutes),
-    `${modules.length} module${modules.length === 1 ? '' : 's'}`,
+    `${modules.length} topic${modules.length === 1 ? '' : 's'}`,
     `${lessons.length} lesson${lessons.length === 1 ? '' : 's'}`,
   ].filter(Boolean).join(' · ');
 
@@ -270,10 +281,10 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
     el('section', {
       className: 'section',
       children: [
-        el('h2', { className: 'section__title section__title--spaced', text: 'Course outline' }),
+        el('h2', { className: 'section__title section__title--spaced', text: 'Topics' }),
         modules.length
           ? el('div', { className: 'outline-group', children: modules.map((m, i) => outlineModule(m, i, enrolled, progress, upNext, modules.length)) })
-          : el('p', { className: 'text-muted', text: 'The outline for this course is still being written.' }),
+          : el('p', { className: 'text-muted', text: 'The topics for this chapter are still being written.' }),
       ],
     }),
   );
@@ -281,7 +292,7 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
 
 function enrolPanel(course, studentId, lessons) {
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
-  const button = el('button', { className: 'btn btn--primary btn--block', text: 'Enrol in this course', attrs: { type: 'button' } });
+  const button = el('button', { className: 'btn btn--primary btn--block', text: 'Enrol in this chapter', attrs: { type: 'button' } });
 
   button.addEventListener('click', async () => {
     setMessage(message, '');
@@ -313,7 +324,7 @@ function progressPanel(course, lessons, progress) {
   return el('section', {
     className: 'card stack section',
     children: [
-      progressBar(pct, 'Course progress'),
+      progressBar(pct, 'Chapter progress'),
       el('div', {
         className: 'progress-meta',
         children: [el('span', { text: `${done} of ${total} lessons complete` }), el('span', { text: `${pct}%` })],
@@ -327,7 +338,7 @@ function progressPanel(course, lessons, progress) {
         : null,
       el('a', {
         className: 'btn btn--secondary btn--block',
-        text: 'Practise this course’s vocabulary',
+        text: 'Practise this chapter’s vocabulary',
         attrs: { href: `${ROUTES.vocabulary}?course=${course.id}` },
       }),
     ],
@@ -385,7 +396,7 @@ function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
           el('span', {
             className: 'outline__heading',
             children: [
-              el('span', { className: 'module__eyebrow', text: `Module ${index + 1}` }),
+              el('span', { className: 'module__eyebrow', text: `Topic ${index + 1}` }),
               el('span', { className: 'outline__title', text: module.title }),
               el('span', {
                 className: 'outline__meta',
