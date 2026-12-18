@@ -12,7 +12,8 @@ import { renderNav, icon } from './navigation.js';
 import { qs, el, clear, emptyState, formatDate, percent, chevron, scorePct, byOrder } from './utils.js';
 import { endOfToday } from './srs.js';
 import { loadStats, orbitFor, badges, badgeTile, weekStrip, countUp } from './gamify.js';
-import { loadPath, skillBars } from './path.js';
+import { loadPath, skillBars, curriculumReady } from './path.js';
+import { skillScores } from './skills.js';
 
 /* --- Data --------------------------------------------------------------- */
 
@@ -263,13 +264,56 @@ export function continueBlock(lessonId, lessonTitle, courseTitle) {
 
 /* --- My Learning -------------------------------------------------------- */
 
+/* The student's submitted attempts with the skill of each exercise's lesson,
+ * newest first; null when that cannot be read (no migration 004, or an error). */
+async function skillResults() {
+  try {
+    if (!(await curriculumReady())) return null;
+    const { data, error } = await supabase
+      .from('exercise_attempts')
+      .select('exercise_id, score, max_score, submitted_at, exercises(lessons(skill))')
+      .not('submitted_at', 'is', null)
+      .order('submitted_at', { ascending: false })
+      .limit(300);
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+function skillScoreCard(scores) {
+  const weak = scores.filter((s) => s.weak);
+  return el('div', {
+    className: 'stack',
+    children: [
+      weak.length
+        ? el('p', { className: 'alert alert--info', text: `Nên luyện thêm: ${weak.map((s) => `${s.label} (${s.pct}%)`).join(', ')}. Làm lại các câu sai trong phần xem lại kết quả để cải thiện.` })
+        : el('p', { className: 'alert alert--success', text: 'Điểm các kỹ năng đều ổn. Cứ giữ nhịp học đều nhé.' }),
+      list(scores.map((s) => el('div', {
+        className: 'row',
+        children: [
+          rowIcon(s.icon),
+          el('div', {
+            className: 'row__body',
+            children: [
+              el('p', { className: 'row__title', text: s.label }),
+              el('p', { className: 'row__sub', text: `Trung bình ${s.exercises} bài tập, lấy lần làm gần nhất` }),
+            ],
+          }),
+          el('span', { className: `badge ${s.weak ? 'badge--warning' : 'badge--success'}`, text: `${s.pct}%` }),
+        ],
+      }))),
+    ],
+  });
+}
+
 export async function initMyLearning() {
   const { profile } = await requireAuth();
   renderNav();
 
   const host = qs('#my-learning');
   try {
-    const [courses, progress, bookmarks, vocabulary, started, due, stats, path] = await Promise.all([
+    const [courses, progress, bookmarks, vocabulary, started, due, stats, path, attempts] = await Promise.all([
       loadEnrolledCourses(),
       loadProgress(),
       supabase
@@ -288,6 +332,8 @@ export async function initMyLearning() {
       /* The path is optional here: without migration 004, or on any error, the
          skills card is simply left out. */
       loadPath().catch(() => null),
+      /* Results by skill need the lesson's skill column (migration 004) too. */
+      skillResults(),
     ]);
     for (const result of [bookmarks, vocabulary, started, due]) if (result.error) throw result.error;
 
@@ -297,6 +343,8 @@ export async function initMyLearning() {
     if (skills) {
       host.append(section(`Kỹ năng · ${path.level.code}`, el('div', { className: 'card', children: [skills] }), { label: 'Lộ trình của bạn', href: ROUTES.explore }));
     }
+    const scores = skillScores(attempts);
+    if (scores.length) host.append(section('Điểm bài tập theo kỹ năng', skillScoreCard(scores)));
 
     if (!courses.length) {
       const empty = el('div');

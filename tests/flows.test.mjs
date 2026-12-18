@@ -216,3 +216,29 @@ test('home offline: offers the saved flashcards instead of an error', async () =
     await page.context().close();
   }
 });
+
+test('review: practise the wrong answers again, on the device, without saving anything', () => flow(`/pages/exercise.html?attempt=${ids(600)}`, async (p) => {
+  const before = calls.length;
+  await p.getByRole('button', { name: 'Luyện lại 1 câu sai' }).click();
+  await p.waitForSelector('text=Luyện lại · câu 1/1');
+  /* Wrong first: the answer is shown and the question can be run again. */
+  await p.getByLabel('Đúng', { exact: true }).check();
+  await p.getByRole('button', { name: 'Kiểm tra' }).click();
+  await p.waitForSelector('text=Chưa đúng');
+  await p.getByRole('button', { name: 'Xem kết quả luyện tập' }).click();
+  await p.waitForSelector('text=Bạn làm đúng 0/1 câu');
+  await p.getByRole('button', { name: 'Làm lại 1 câu còn sai' }).click();
+  await p.getByLabel('Sai', { exact: true }).check();
+  await p.getByRole('button', { name: 'Kiểm tra' }).click();
+  await p.waitForSelector('text=Đúng rồi');
+  await p.getByRole('button', { name: 'Xem kết quả luyện tập' }).click();
+  await p.waitForSelector('text=Bạn đã sửa được hết các câu sai');
+  await p.getByRole('button', { name: 'Về kết quả' }).click();
+  await p.waitForSelector('text=Xem lại bài làm');
+  assert.equal(calls.slice(before).filter((c) => c.method !== 'GET' || c.path.includes('/rpc/')).length, 0, 'practice sends nothing to the server');
+}));
+
+test('my learning: shows results by skill and suggests the weak ones', () => flow('/pages/my-learning.html', async (p) => {
+  await p.waitForSelector('text=Điểm bài tập theo kỹ năng');
+  await p.waitForSelector('text=/Nên luyện thêm: Ngữ pháp \\(67%\\)/');
+}));

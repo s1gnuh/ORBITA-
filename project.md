@@ -163,6 +163,17 @@ correct answers, assigns exercises to lessons, sets duration and passing score.
 Students must never be able to alter their own scores or read correct answers
 before submission.
 
+**Practise wrong answers and weak skills** (approved 2026-12-18, §13) — on
+the result of the student's own attempt, "Luyện lại N câu sai" replays only
+the wrong questions one at a time (`js/retry.js`), checking each on the
+device (`js/grading.js`, which mirrors `normalize_answer()` in SQL) and
+explaining it; rounds repeat until all are right. It is practice only: no
+score, no attempt used, no XP, nothing sent to the server (the student
+already holds the correct answers from the review). My Learning gets "Điểm
+bài tập theo kỹ năng" (`js/skills.js`): the average of the latest attempt of
+each exercise, grouped by the lesson's skill, weakest first, with a note for
+skills under 70%; it needs migration 004 and is left out without it.
+
 **Student dashboard** — time-of-day greeting with the orbit avatar and a
 daily line of encouragement, streak pill in the header, today's goal ring
 (daily XP against the student's goal), Continue Learning plus tiles for
@@ -529,6 +540,12 @@ _Last updated: 2026-12-18_
       from the server (wrong password, attempts used up, …) show in
       Vietnamese. Lesson text, words and questions are in English and the
       page marks them `lang="en"`.
+  17. Wrong-answer practice and skill scores (after this deploy): finish an
+      exercise with at least one mistake; the result shows "Luyện lại N câu
+      sai". Answer wrong, see the right answer and explanation, redo; answer
+      right, finish, "Về kết quả". Check the attempt count and XP did not
+      change. My Learning shows "Điểm bài tập theo kỹ năng" with the weakest
+      skill first (needs migration 004).
   16. Offline flashcards and admin bulk tools (after this deploy). Open a
       flashcard deck online once, then switch the phone to airplane mode and
       reopen the installed app: Home offers "Ôn thẻ ghi nhớ đã lưu"; the deck
@@ -870,6 +887,14 @@ _Last updated: 2026-12-18_
   the offline store (kept if the answers could not be sent). XP for offline
   cards is credited when they sync, since it is computed from the rows.
   Audio pronunciation is not available offline.
+
+- **2026-12-18** — Practice of wrong answers is client-side on purpose. A
+  server-side practice mode would need a second grading path and either
+  consumes attempts or invents a non-scoring attempt type. After submission
+  the review already hands the student every correct answer, so checking
+  locally reveals nothing new and cannot affect a score. The shared question
+  rendering moved to `js/question-ui.js`. Skill averages use only the latest
+  attempt per exercise so an old low try does not weigh forever.
 
 ### Open questions
 - None.
