@@ -10,7 +10,8 @@
  * simply left out and the rest of Home works as before.
  */
 
-import { supabase, describeError } from './supabase.js';
+import { supabase, describeError, isNetworkError } from './supabase.js';
+import { hasSavedDecks } from './offline.js';
 import { ROUTES } from './config.js';
 import { requireAuth, isAdmin } from './auth.js';
 import { renderNav, icon } from './navigation.js';
@@ -233,6 +234,15 @@ export async function initDashboard() {
     celebrateNew(profile.id, stats);
   } catch (error) {
     clear(host);
+    if (isNetworkError(error) && (await hasSavedDecks(profile.id))) {
+      /* Offline, but flashcards opened earlier can still be studied. */
+      const study = el('a', { className: 'btn btn--primary btn--block', text: 'Ôn thẻ ghi nhớ đã lưu', attrs: { href: ROUTES.vocabulary } });
+      host.append(
+        el('p', { className: 'alert alert--info', text: 'Chưa có mạng nên chưa tải được trang chủ. Bạn vẫn ôn được các thẻ đã lưu trên máy.' }),
+        study,
+      );
+      return;
+    }
     host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
   }
 }

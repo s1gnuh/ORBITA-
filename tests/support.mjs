@@ -82,11 +82,14 @@ const json = (route, body, status = 200, headers = {}) => route.fulfill({ status
 
 export const missing = new Set();
 export const calls = [];
+/* network.down = true makes every Supabase request fail the way a lost connection does. */
+export const network = { down: false };
 export async function mockSupabase(context) {
   await context.route(`${SB}/**`, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const p = url.pathname;
+    if (network.down) return route.abort('connectionfailed');
     if (req.method() !== 'OPTIONS') calls.push({ method: req.method(), path: p, query: url.search, body: req.postData() });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
     if (p.startsWith('/auth/v1/user')) return json(route, session.user);
@@ -137,11 +140,22 @@ export async function openPage(browser, base, route, { anon = false, viewport = 
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await mockSupabase(context);
   if (!anon) await context.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* storage off */ } }, [AUTH_KEY, JSON.stringify(session)]);
+  /* Lets a test say "the browser knows it is offline" (navigator.onLine) across reloads. */
+  await context.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', {
+      configurable: true,
+      get() { try { return sessionStorage.getItem('__offline') !== '1'; } catch { return true; } },
+    });
+  });
   const page = await context.newPage();
   page.problems = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !IGNORED_CONSOLE.test(m.text())) page.problems.push(`console.${m.type()}: ${m.text().slice(0, 200)}`); });
   page.on('pageerror', (e) => page.problems.push(`pageerror: ${e.message.slice(0, 200)}`));
-  page.on('requestfailed', (r) => { if (!/supabase\.co\/storage|fonts/.test(r.url())) page.problems.push(`requestfailed: ${r.url().slice(0, 120)}`); });
+  page.on('requestfailed', (r) => {
+    const url = r.url();
+    if (/fonts|supabase\.co\/storage/.test(url) || (network.down && url.includes('supabase.co'))) return;
+    page.problems.push(`requestfailed: ${url.slice(0, 120)}`);
+  });
   await page.goto(base + route, { waitUntil: 'load' });
   await page.waitForSelector('body[data-auth="ready"]', { timeout: 8000 }).catch(() => page.problems.push('auth never became ready'));
   await page.waitForTimeout(settle);

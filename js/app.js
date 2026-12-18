@@ -27,7 +27,7 @@ import { qs, el } from './utils.js';
 function initNetworkBanner() {
   const banner = el('div', {
     className: 'net-banner',
-    text: 'Bạn đang ngoại tuyến. Hiện chưa thể lưu thay đổi.',
+    text: 'Bạn đang ngoại tuyến. Bộ thẻ ghi nhớ đã lưu vẫn học được; các phần khác cần có mạng.',
     attrs: { role: 'status', hidden: true },
   });
   document.body.prepend(banner);

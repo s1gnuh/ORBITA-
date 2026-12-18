@@ -529,6 +529,18 @@ _Last updated: 2026-12-18_
       from the server (wrong password, attempts used up, …) show in
       Vietnamese. Lesson text, words and questions are in English and the
       page marks them `lang="en"`.
+  16. Offline flashcards and admin bulk tools (after this deploy). Open a
+      flashcard deck online once, then switch the phone to airplane mode and
+      reopen the installed app: Home offers "Ôn thẻ ghi nhớ đã lưu"; the deck
+      opens with a note that it is the copy on the device; study a few
+      cards (intervals shown, the session ends with the "saved on the
+      device" note). Turn the network back on: within a few seconds the cards
+      are sent (Home XP and the deck's due dates update). A deck never opened
+      online says so instead of failing. Signing out online clears the saved
+      decks. In admin: import a CSV of words into a lesson (preview lists bad
+      lines, nothing written until "Nhập"), import questions into an
+      exercise, duplicate a lesson (draft copy, no files), and "Xem như học
+      viên" opens the lesson reader.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
@@ -841,6 +853,23 @@ _Last updated: 2026-12-18_
   that reads a new table or RPC adds a fixture to `tests/support.mjs`; CI
   (`.github/workflows/tests.yml`) runs `npm test` in `tests/` on every
   push.
+
+- **2026-12-18** — Offline flashcards design. Decks are copied to IndexedDB
+  (`js/offline.js`) when opened online; offline the deck opens from that
+  copy, answers go to a queue and are upserted when the connection returns
+  (or at the next visit). Conflict rule: an answer is dropped if the server
+  already has a later `last_reviewed_at` for that card. Only the flashcard
+  deck works offline, deliberately: the rest of the app (courses, exercises,
+  progress) needs the server, and exercises are graded server-side so they
+  cannot be answered offline. Offline entry: Home shows a link to the saved
+  decks when it cannot load. Auth offline: an expired token cannot refresh,
+  so `js/auth.js` falls back to the saved session and a locally remembered
+  profile for UI gating only (RLS still decides every request). `js/supabase.js`
+  fails fast when `navigator.onLine` is false, because supabase-js otherwise
+  retries failed reads for 7 s. Sign-out sends waiting answers first, then wipes
+  the offline store (kept if the answers could not be sent). XP for offline
+  cards is credited when they sync, since it is computed from the rows.
+  Audio pronunciation is not available offline.
 
 ### Open questions
 - None.

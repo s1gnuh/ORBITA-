@@ -6,17 +6,53 @@
  * DOM still cannot read or write anything the policies forbid.
  */
 
-import { supabase, describeError } from './supabase.js';
+import { supabase, describeError, isNetworkError } from './supabase.js';
+import { flushPending, clearOffline } from './offline.js';
 import { ROUTES } from './config.js';
 import { qs, setMessage, setBusy } from './utils.js';
 import { enhancePasswordFields, validateField, clearErrorsOnInput } from './ui.js';
 
 let cachedProfile = null;
 
+/* Offline, a session whose access token has expired cannot be refreshed, and
+ * supabase.auth.getSession() then reports an error even though the student is
+ * still signed in. The saved session and profile let the pages that work
+ * offline (saved flashcards) open anyway; nothing here grants access, since
+ * the server checks every request. */
+const PROFILE_KEY = 'orbita-profile';
+
+function savedSession() {
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const name = localStorage.key(i);
+      if (/^sb-.+-auth-token$/.test(name)) {
+        const saved = JSON.parse(localStorage.getItem(name));
+        if (saved?.user?.id) return saved;
+      }
+    }
+  } catch { /* storage off or unreadable */ }
+  return null;
+}
+
+function savedProfile(userId) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY));
+    return saved?.id === userId ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getSession() {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-  return data.session;
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    return data.session;
+  } catch (error) {
+    const saved = isNetworkError(error) ? savedSession() : null;
+    if (saved) return saved;
+    throw error;
+  }
 }
 
 export async function getProfile({ force = false } = {}) {
@@ -30,8 +66,14 @@ export async function getProfile({ force = false } = {}) {
     .eq('id', session.user.id)
     .single();
 
-  if (error) throw error;
+  if (error) {
+    const saved = isNetworkError(error) ? savedProfile(session.user.id) : null;
+    if (!saved) throw error;
+    cachedProfile = saved;
+    return saved;
+  }
   cachedProfile = data;
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(data)); } catch { /* storage off */ }
   return data;
 }
 
@@ -83,6 +125,17 @@ function redirectToLogin() {
 
 export async function signOut() {
   cachedProfile = null;
+  /* Answers still waiting from an offline session are sent first, then
+   * everything saved on this device for the account is removed. If they
+   * cannot be sent (still offline), the saved data stays, so those answers
+   * go out the next time this account signs in. */
+  let unsent = false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    unsent = (await flushPending(data.session?.user.id)).kept > 0;
+  } catch { /* no session to read */ }
+  try { localStorage.removeItem(PROFILE_KEY); } catch { /* storage off */ }
+  if (!unsent) await clearOffline();
   await supabase.auth.signOut();
   window.location.replace(ROUTES.login);
 }

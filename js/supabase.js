@@ -11,7 +11,22 @@ import { createClient } from '../assets/vendor/supabase-js-2.120.0.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, BUCKETS } from './config.js';
 import { setMessage } from './utils.js';
 
+/* Reads that fail for lack of a connection are retried by supabase-js after
+ * 1, 2 and 4 seconds, so a page opened offline would wait seven seconds per
+ * request before saying so. When the browser already knows it is offline
+ * there is nothing to wait for: fail at once, with an AbortError, the one
+ * kind of failure the retry logic gives up on immediately. */
+function fetchUnlessOffline(input, init) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    const error = new TypeError('Failed to fetch');
+    error.name = 'AbortError';
+    return Promise.reject(error);
+  }
+  return fetch(input, init);
+}
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  global: { fetch: fetchUnlessOffline },
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -50,10 +65,19 @@ const SERVER_MESSAGES = [
   [/^Run sql\/migrations\//, 'Cơ sở dữ liệu chưa được cập nhật. Hãy chạy migration SQL tương ứng trước.'],
 ];
 
+/* Why a request failed: no connection, as opposed to the server refusing.
+ * supabase-js reports a failed fetch as "TypeError: Failed to fetch" (REST) or
+ * AuthRetryableFetchError (Auth); the wording differs by browser. */
+export function isNetworkError(error) {
+  if (!error) return false;
+  if (error.name === 'AuthRetryableFetchError') return true;
+  return /failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(String(error.message ?? ''));
+}
+
 export function describeError(error) {
   if (!error) return '';
   if (error.code && MESSAGES[error.code]) return MESSAGES[error.code];
-  if (error.message === 'Failed to fetch' || error.message === 'Load failed' || error.message === 'NetworkError when attempting to fetch resource.') {
+  if (isNetworkError(error)) {
     return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
   }
   for (const [pattern, text] of SERVER_MESSAGES) {

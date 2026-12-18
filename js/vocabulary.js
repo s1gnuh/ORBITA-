@@ -7,7 +7,7 @@
  * the next due date, stored per word in vocabulary_progress.
  */
 
-import { supabase, describeError } from './supabase.js';
+import { supabase, describeError, isNetworkError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { qs, el, clear, emptyState, setMessage, param, formatDate, byOrder } from './utils.js';
@@ -17,6 +17,9 @@ import { curriculumReady } from './path.js';
 import { getDailyNewCards } from './preferences.js';
 import { haptic, debounce } from './ui.js';
 import { loadStats, checkRewards, trackStudyTime, xpChip, cometIcon } from './gamify.js';
+import {
+  deckKey, saveDeck, loadDeck, recordAnswer, pendingCards, flushPending,
+} from './offline.js';
 import {
   RATINGS, newCard, schedule, previewIntervals, deckCounts, nextCard, nextDueAt, startOfToday,
 } from './srs.js';
@@ -32,15 +35,27 @@ let studentId;
 let deck = [];
 let newLeft = 0;
 let onKey = null;
+/* Offline study: the deck came from this device, and answers that have not
+ * reached the server yet (js/offline.js). */
+let offline = false;
+let pending = 0;
+let overviewShown = false;
 
 export async function initVocabulary() {
   const { session } = await requireAuth();
   host = qs('#flashcards');
   studentId = session.user.id;
   trackStudyTime();
+  window.addEventListener('online', syncPending);
+
+  /* Answers given offline earlier go out first, so the schedule read next is current. */
+  await flushPending(studentId);
+  const lessonId = param('lesson');
+  const courseId = param('course');
+  const id = deckKey(lessonId, courseId);
 
   try {
-    const { words, scope } = await loadWords(param('lesson'), param('course'));
+    const { words, scope } = await loadWords(lessonId, courseId);
     qs('#vocab-scope').textContent = scope;
 
     if (!words.length) {
@@ -65,19 +80,66 @@ export async function initVocabulary() {
     if (progress.error) throw progress.error;
     if (introduced.error) throw introduced.error;
 
-    const rows = new Map(progress.data.map((row) => [row.vocabulary_id, row]));
-    deck = words.map((word) => {
-      const row = rows.get(word.id);
-      const card = row && row.state !== 'new' ? { ...newCard(), ...row, ease: Number(row.ease) } : newCard();
-      return { ...card, id: word.id, word };
-    });
-    newLeft = Math.max(0, getDailyNewCards() - (introduced.count ?? 0));
+    const queued = await pendingCards(studentId);
+    pending = queued.size;
+    const rows = new Map(progress.data.map((row) => [row.vocabulary_id, queued.get(row.vocabulary_id) ?? row]));
+    offline = false;
+    buildDeck(words, rows, introduced.count ?? 0);
+    /* Keep it for the next time there is no connection. */
+    saveDeck(studentId, id, { scope, words, cards: progress.data, introduced: introduced.count ?? 0 });
 
     showOverview();
   } catch (error) {
+    if (isNetworkError(error) && (await openSaved(id))) return;
     clear(host);
-    host.append(el('p', { className: 'alert alert--error', text: describeError(error) }));
+    host.append(
+      isNetworkError(error)
+        ? el('p', {
+            className: 'alert alert--info',
+            text: 'Chưa có mạng, và bộ thẻ này chưa được lưu trên máy. Hãy mở nó một lần khi có mạng; sau đó bạn có thể học ngoại tuyến.',
+          })
+        : el('p', { className: 'alert alert--error', text: describeError(error) }),
+    );
   }
+}
+
+function buildDeck(words, rows, introduced) {
+  deck = words.map((word) => {
+    const row = rows.get(word.id);
+    const card = row && row.state !== 'new' ? { ...newCard(), ...row, ease: Number(row.ease) } : newCard();
+    return { ...card, id: word.id, word };
+  });
+  newLeft = Math.max(0, getDailyNewCards() - introduced);
+}
+
+/* The copy of this deck kept on the device, when the server cannot be reached. */
+async function openSaved(id) {
+  const saved = await loadDeck(studentId, id);
+  if (!saved?.words.length) return false;
+  const queued = await pendingCards(studentId);
+  pending = queued.size;
+  offline = true;
+  qs('#vocab-scope').textContent = saved.scope;
+  const rows = new Map(saved.words.map((w) => [w.id, queued.get(w.id) ?? saved.cards.get(w.id)]).filter(([, row]) => row));
+  buildDeck(saved.words, rows, saved.introduced);
+  showOverview();
+  return true;
+}
+
+/* Back online: send the waiting answers and refresh the note. */
+async function syncPending() {
+  const { kept } = await flushPending(studentId);
+  pending = kept;
+  if (overviewShown) showOverview();
+}
+
+/* What the student needs to know about the connection, or nothing. */
+function connectionNote() {
+  if (!offline && !pending) return null;
+  const parts = [];
+  if (offline) parts.push(`Bạn đang học bằng bộ thẻ đã lưu trên máy.${navigator.onLine ? ' Đã có mạng trở lại: hãy tải lại trang để cập nhật bộ thẻ.' : ''}`);
+  if (pending) parts.push(`${pending} thẻ đã chấm đang chờ đồng bộ; chúng sẽ được gửi khi có mạng.`);
+  return el('p', { className: 'alert alert--info section-gap', text: parts.join(' ') });
 }
 
 async function loadWords(lessonId, courseId) {
@@ -141,6 +203,7 @@ function dueText(card, now) {
 
 function showOverview() {
   setKeys(null);
+  overviewShown = true;
   const now = new Date();
   const counts = deckCounts(deck, newLeft, now);
   const studyable = Boolean(nextCard(deck, newLeft, now));
@@ -186,6 +249,7 @@ function showOverview() {
 
   clear(host);
   host.append(
+    connectionNote(),
     el('div', {
       className: 'deck-counts section-gap',
       children: [countBox(counts.new, 'Mới', 'new'), countBox(counts.learning, 'Đang học', 'learning'), countBox(counts.review, 'Cần ôn', 'review')],
@@ -205,6 +269,7 @@ function showOverview() {
 /* --- Study session ------------------------------------------------------ */
 
 function startSession() {
+  overviewShown = false;
   let reviewsDone = 0;
   /* XP before the session, to report what it earned at the end. */
   const before = loadStats(studentId);
@@ -315,29 +380,32 @@ function startSession() {
 
       const wasNew = card.state === 'new';
       const updated = schedule(card, rating, new Date());
-      const { error } = await supabase.from('vocabulary_progress').upsert(
-        {
-          student_id: studentId,
-          vocabulary_id: card.id,
-          state: updated.state,
-          step: updated.step,
-          ease: updated.ease,
-          interval_days: updated.interval_days,
-          due_at: updated.due_at,
-          reps: updated.reps,
-          lapses: updated.lapses,
-          last_reviewed_at: updated.last_reviewed_at,
-          is_learned: updated.state === 'review',
-        },
-        { onConflict: 'student_id,vocabulary_id' },
-      );
-      if (error) {
+      const payload = {
+        student_id: studentId,
+        vocabulary_id: card.id,
+        state: updated.state,
+        step: updated.step,
+        ease: updated.ease,
+        interval_days: updated.interval_days,
+        due_at: updated.due_at,
+        reps: updated.reps,
+        lapses: updated.lapses,
+        last_reviewed_at: updated.last_reviewed_at,
+        is_learned: updated.state === 'review',
+      };
+      const { error } = await supabase.from('vocabulary_progress').upsert(payload, { onConflict: 'student_id,vocabulary_id' });
+      /* No connection is not a failure: the answer is kept on the device and
+       * sent later, so studying on a train works. */
+      const queued = Boolean(error) && isNetworkError(error);
+      if (error && !queued) {
         saving = false;
         for (const button of answers.querySelectorAll('button')) button.disabled = false;
         setMessage(message, `${describeError(error)} Câu trả lời chưa được lưu; hãy thử lại.`);
         return;
       }
 
+      await recordAnswer(studentId, payload, { wasNew, queued });
+      if (queued) pending += 1;
       Object.assign(card, updated);
       if (wasNew) newLeft = Math.max(0, newLeft - 1);
       reviewsDone += 1;
@@ -403,6 +471,7 @@ function startSession() {
  * the server (cards, plus any mission bonus they completed). */
 async function sessionSummary(studied, beforePromise) {
   setKeys(null);
+  overviewShown = false;
   const xpHost = el('p', { className: 'session-summary__xp', attrs: { 'aria-live': 'polite' } });
   const back = el('button', { className: 'btn btn--primary btn--block', text: 'Về bộ thẻ', attrs: { type: 'button' } });
   back.addEventListener('click', () => showOverview());
@@ -416,6 +485,7 @@ async function sessionSummary(studied, beforePromise) {
         el('span', { className: 'session-summary__mark', attrs: { 'aria-hidden': 'true' }, children: [cometIcon(true)] }),
         el('h2', { className: 'session-summary__title', text: 'Hoàn thành buổi học', attrs: { id: 'session-summary-title' } }),
         el('p', { className: 'session-summary__text', text: `Bạn đã học ${studied} thẻ.` }),
+        pending ? el('p', { className: 'text-muted text-sm', text: 'Kết quả đang được lưu trên máy và sẽ đồng bộ khi có mạng; điểm XP sẽ được cộng lúc đó.' }) : null,
         xpHost,
         el('div', {
           className: 'stack',

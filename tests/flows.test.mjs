@@ -1,7 +1,7 @@
 /* Student and admin flows, clicked through in a real browser. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, launchBrowser, openPage, fixtures, calls } from './support.mjs';
+import { startServer, launchBrowser, openPage, fixtures, calls, network } from './support.mjs';
 
 const { ids, lessons, course } = fixtures;
 let env;
@@ -141,4 +141,78 @@ test('admin: duplicating a lesson copies it as a draft with its content and exer
     assert.equal(sent.question_options.length, 2);
     assert.deepEqual(page.problems, []);
   } finally { await page.context().close(); }
+});
+
+const idbAll = (page, store) => page.evaluate((name) => new Promise((resolve) => {
+  const open = indexedDB.open('orbita-offline');
+  open.onsuccess = () => {
+    const request = open.result.transaction(name).objectStore(name).getAll();
+    request.onsuccess = () => resolve(request.result);
+  };
+}), store);
+
+test('flashcards offline: opens from the saved deck, keeps the answer, sends it when the connection returns', async () => {
+  const page = await openPage(browser, env.base, `/pages/vocabulary.html?lesson=${lessons[0].id}`);
+  try {
+    await page.waitForSelector('text=Học ngay');
+    assert.equal((await idbAll(page, 'decks')).length, 1, 'the deck was saved on the device');
+
+    const offlineFrom = calls.length;
+    network.down = true;
+    await page.evaluate(() => sessionStorage.setItem('__offline', '1'));
+    await page.reload();
+    await page.waitForSelector('text=Bạn đang học bằng bộ thẻ đã lưu trên máy');
+    await page.click('text=Học ngay');
+    await page.click('.flashcard');
+    await page.click('.rate--good');
+    await page.waitForSelector('text=Hoàn thành buổi học');
+    await page.waitForSelector('text=/đang được lưu trên máy/');
+    const queued = await idbAll(page, 'queue');
+    assert.equal(queued.length, 1);
+    assert.equal(queued[0].vocabulary_id, fixtures.vocab[0].id);
+    assert.equal(calls.slice(offlineFrom).filter((c) => c.method === 'POST' && c.path.endsWith('/vocabulary_progress')).length, 0, 'nothing reached the server');
+
+    network.down = false;
+    await page.evaluate(() => sessionStorage.removeItem('__offline'));
+    const before = calls.length;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForTimeout(800);
+    const sent = calls.slice(before).find((c) => c.method === 'POST' && c.path.endsWith('/vocabulary_progress'));
+    assert.ok(sent, 'the queued answer was sent');
+    assert.equal(JSON.parse(sent.body)[0].vocabulary_id, fixtures.vocab[0].id);
+    assert.equal((await idbAll(page, 'queue')).length, 0, 'the queue is empty again');
+  } finally {
+    network.down = false;
+    await page.context().close();
+  }
+});
+
+test('flashcards offline: a deck never opened online says so instead of failing', async () => {
+  /* Opened online once (the profile is remembered), then the connection drops. */
+  const page = await openPage(browser, env.base, '/pages/dashboard.html');
+  try {
+    network.down = true;
+    await page.evaluate(() => sessionStorage.setItem('__offline', '1'));
+    await page.goto(`${env.base}/pages/vocabulary.html?lesson=${lessons[1].id}`);
+    await page.waitForSelector('text=/chưa được lưu trên máy/');
+  } finally {
+    network.down = false;
+    await page.context().close();
+  }
+});
+
+test('home offline: offers the saved flashcards instead of an error', async () => {
+  const page = await openPage(browser, env.base, `/pages/vocabulary.html?lesson=${lessons[0].id}`);
+  try {
+    await page.waitForSelector('text=Học ngay');
+    await page.goto(`${env.base}/pages/dashboard.html`);
+    await page.waitForSelector('#dashboard');
+    network.down = true;
+    await page.evaluate(() => sessionStorage.setItem('__offline', '1'));
+    await page.reload();
+    await page.waitForSelector('text=Ôn thẻ ghi nhớ đã lưu');
+  } finally {
+    network.down = false;
+    await page.context().close();
+  }
 });

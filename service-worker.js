@@ -13,7 +13,7 @@
  * asks it to take over (js/pwa.js), so nobody is reloaded mid-exercise.
  */
 
-const VERSION = 'orbita-v11';
+const VERSION = 'orbita-v12';
 
 const PRECACHE = [
   '/',
@@ -70,6 +70,7 @@ const PRECACHE = [
   '/js/admin-exercises.js',
   '/js/admin-import.js',
   '/js/admin-copy.js',
+  '/js/offline.js',
   '/js/csv.js',
 
   '/assets/vendor/supabase-js-2.120.0.js',
