@@ -20,7 +20,8 @@
  */
 
 import { supabase, describeError, coverUrl, openSigned } from './supabase.js';
-import { BUCKETS, STORAGE_PATH, UPLOAD_LIMITS, CEFR_LEVELS, SKILLS, skillInfo } from './config.js';
+import { BUCKETS, STORAGE_PATH, UPLOAD_LIMITS, CEFR_LEVELS, SKILLS, ROUTES, skillInfo } from './config.js';
+import { confirmDialog } from './ui.js';
 import { curriculumReady } from './path.js';
 import { levelChip } from './progress.js';
 import { requireAuth } from './auth.js';
@@ -41,6 +42,7 @@ import {
   loadLessonTasks, tasksSection,
 } from './admin-content.js';
 import { loadLessonExercises, exercisesSection, viewExercise } from './admin-exercises.js';
+import { duplicateLesson } from './admin-copy.js';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 
@@ -710,6 +712,7 @@ async function viewLesson(ctx, id) {
       className: 'alert alert--info section-gap',
       text: 'Hãy chạy sql/migrations/004_cefr_curriculum.sql để thêm kỹ năng cho bài học, bài tập nói và viết, ví dụ tiếng Việt và cụm từ đi cùng.',
     }),
+    lessonTools(lesson, curriculum),
     el('nav', {
       className: 'jump-links section-gap',
       attrs: { 'aria-label': 'Các phần của bài học' },
@@ -740,6 +743,28 @@ async function viewLesson(ctx, id) {
       },
     ),
   );
+}
+
+/* Open the lesson the way a student sees it, or make a draft copy of it. */
+function lessonTools(lesson, curriculum) {
+  const message = formMessage();
+  const preview = el('a', {
+    className: 'btn btn--secondary btn--sm',
+    text: 'Xem như học viên',
+    attrs: { href: `${ROUTES.lesson}?id=${lesson.id}`, target: '_blank', rel: 'noopener' },
+  });
+  const copy = smallButton('Nhân đôi bài học', 'secondary');
+  onAction(copy, message, 'Đang nhân đôi…', async () => {
+    const ok = await confirmDialog({
+      title: 'Nhân đôi bài học này?',
+      body: 'Bản sao là bản nháp ở cuối chủ đề, gồm nội dung, từ vựng, ngữ pháp, bài tập nói và viết, bài tập cùng câu hỏi. Tệp đính kèm và âm thanh không được sao chép.',
+      confirmLabel: 'Nhân đôi',
+    });
+    if (!ok) return;
+    const id = await duplicateLesson(lesson.id, curriculum);
+    window.location.hash = `#lesson/${id}`;
+  });
+  return el('div', { className: 'section-gap stack stack--tight', children: [message, actions(preview, copy)] });
 }
 
 /* The lesson editor is long; these jump within it without touching the

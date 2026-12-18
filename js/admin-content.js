@@ -13,15 +13,8 @@ import {
   selectInput, smallButton, deleteButton, actions, inlineCreate, onSubmit, onAction,
   invalid, orderButtons, normalizedMime, uploadBody, storageName, removeFiles, confirmDelete,
 } from './admin-kit.js';
-
-/* The stored value stays English (flashcards show it as written); the
- * select adds the Vietnamese term for the admin. */
-const PARTS_OF_SPEECH = [
-  ['noun', 'danh từ'], ['verb', 'động từ'], ['adjective', 'tính từ'], ['adverb', 'trạng từ'],
-  ['pronoun', 'đại từ'], ['preposition', 'giới từ'], ['conjunction', 'liên từ'],
-  ['determiner', 'từ hạn định'], ['interjection', 'thán từ'], ['phrasal verb', 'cụm động từ'],
-  ['idiom', 'thành ngữ'], ['phrase', 'cụm từ'],
-];
+import { PARTS_OF_SPEECH } from './csv.js';
+import { vocabularyImport } from './admin-import.js';
 
 /* --- Vocabulary --------------------------------------------------------- */
 
@@ -67,6 +60,7 @@ export function vocabularySection(lesson, levelId, entries, curriculum = false) 
       message,
       list,
       add,
+      vocabularyImport(lesson, levelId, entries, curriculum),
     ],
   });
 }

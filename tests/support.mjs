@@ -104,7 +104,13 @@ export async function mockSupabase(context) {
       if (!rows) { missing.add('table ' + table); rows = []; }
       const accept = req.headers()['accept'] ?? '';
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range', 'content-range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` } });
-      if (req.method() !== 'GET') return json(route, rows.slice(0, 1), 201, { 'access-control-expose-headers': 'content-range' });
+      if (req.method() !== 'GET') {
+        /* An insert answers with what was sent, plus ids, like PostgREST's return=representation. */
+        let sent = [];
+        try { sent = [].concat(JSON.parse(req.postData() || '[]')); } catch { /* not JSON */ }
+        const echoed = sent.length ? sent.map((row, i) => ({ id: ids(9000 + i), ...row })) : rows.slice(0, 1);
+        return json(route, accept.includes('vnd.pgrst.object') ? echoed[0] : echoed, 201, { 'access-control-expose-headers': 'content-range' });
+      }
       if (accept.includes('vnd.pgrst.object')) {
         // honour ?id=eq.<uuid> and ?lesson_id=eq.
         let pick = rows;

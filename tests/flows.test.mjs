@@ -67,3 +67,78 @@ test('admin: deleting a chapter asks first', () => flow(`/pages/admin.html#cours
   await p.getByRole('button', { name: 'Xóa chương', exact: true }).click();
   await p.waitForSelector('dialog[open]');
 }));
+
+const bodyOf = (call) => JSON.parse(call.body);
+
+test('admin: importing vocabulary from CSV previews first, then writes only the good rows', () => flow(`/pages/admin.html#lesson/${lessons[0].id}`, async (p) => {
+  await p.getByRole('button', { name: 'Nhập từ vựng từ CSV' }).click();
+  await p.fill('#lesson-vocabulary textarea[aria-label="Nội dung dán vào"]', 'term,part_of_speech,meaning_vi\ncommute,verb,đã có trong bài\nschedule,noun,lịch trình\ncook,flying,nấu ăn\nwalk,verb,đi bộ');
+  const before = calls.length;
+  await p.getByRole('button', { name: 'Xem trước' }).click();
+  await p.waitForSelector('text=2 từ sẵn sàng để nhập');
+  await p.waitForSelector('text=/Dòng 4/');
+  await p.waitForSelector('text=/Dòng 2/');
+  assert.equal(calls.length, before, 'nothing is written by the preview');
+  await p.getByRole('button', { name: 'Nhập 2 từ' }).click();
+  await p.waitForSelector('text=Đã nhập 2 từ.');
+  const write = calls.slice(before).find((c) => c.method === 'POST' && c.path.endsWith('/vocabulary'));
+  assert.ok(write, 'vocabulary was inserted');
+  const rows = bodyOf(write);
+  assert.deepEqual(rows.map((r) => r.term), ['schedule', 'walk']);
+  assert.deepEqual(rows.map((r) => r.sort_order), [1, 2], 'appended after the existing word');
+}));
+
+test('admin: importing questions writes the questions, then their options', () => flow(`/pages/admin.html#exercise/${ids(400)}`, async (p) => {
+  await p.getByRole('button', { name: 'Nhập câu hỏi từ CSV' }).click();
+  await p.fill('textarea[aria-label="Nội dung dán vào"]', [
+    'type,prompt,answer,options',
+    'multiple_choice,Pick one,b,a|b|c',
+    'true_false,Is it?,true,',
+    'matching,Match,,x=1|y=2',
+  ].join('\n'));
+  const before = calls.length;
+  await p.getByRole('button', { name: 'Xem trước' }).click();
+  await p.waitForSelector('text=3 câu hỏi sẵn sàng để nhập');
+  await p.getByRole('button', { name: 'Nhập 3 câu hỏi' }).click();
+  await p.waitForSelector('text=Đã nhập 3 câu hỏi.');
+  const writes = calls.slice(before).filter((c) => c.method === 'POST');
+  const questions = writes.find((c) => c.path.endsWith('/questions'));
+  const options = writes.find((c) => c.path.endsWith('/question_options'));
+  assert.deepEqual(bodyOf(questions).map((q) => q.type), ['multiple_choice', 'true_false', 'matching']);
+  assert.equal(bodyOf(options).length, 5);
+  assert.deepEqual(bodyOf(options).filter((o) => o.is_correct).map((o) => o.label), ['b']);
+}));
+
+test('admin: duplicating a lesson copies it as a draft with its content and exercises', async () => {
+  const page = await openPage(browser, env.base, `/pages/admin.html#lesson/${lessons[0].id}`);
+  try {
+    /* The copy reads the exercises with their questions and options in one query. */
+    await page.route(/\/rest\/v1\/exercises\?.*question_options/, (route) => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify([{
+        id: ids(400), lesson_id: lessons[0].id, title: 'Quiz', kind: 'exercise', is_published: true, sort_order: 0, passing_score: 50,
+        questions: [
+          { id: ids(700), exercise_id: ids(400), type: 'multiple_choice', prompt: 'Q?', points: 1, sort_order: 4, question_options: [{ id: ids(701), question_id: ids(700), label: 'a', is_correct: true, sort_order: 0 }, { id: ids(702), question_id: ids(700), label: 'b', is_correct: false, sort_order: 1 }] },
+          { id: ids(703), exercise_id: ids(400), type: 'true_false', prompt: 'T?', correct_answer: 'true', points: 1, sort_order: 9, question_options: [] },
+        ],
+      }]),
+    }));
+    const before = calls.length;
+    await page.getByRole('button', { name: 'Nhân đôi bài học' }).click();
+    await page.getByRole('button', { name: 'Nhân đôi', exact: true }).click();
+    await page.waitForFunction((was) => location.hash !== was, `#lesson/${lessons[0].id}`, { timeout: 8000 });
+    const posts = calls.slice(before).filter((c) => c.method === 'POST').map((c) => [c.path.split('/').pop(), JSON.parse(c.body)]);
+    const sent = Object.fromEntries(posts);
+    assert.match(sent.lessons.title, /\(bản sao\)$/);
+    assert.equal(sent.lessons.is_published, false);
+    assert.ok(!('id' in sent.lessons) && !('created_at' in sent.lessons));
+    assert.equal(sent.vocabulary[0].term, 'commute');
+    assert.equal(sent.vocabulary[0].audio_path, undefined, 'audio is not shared');
+    assert.equal(sent.exercises.is_published, false);
+    assert.deepEqual(sent.questions.map((q) => q.sort_order), [0, 1], 'questions renumbered');
+    assert.equal(sent.question_options.length, 2);
+    assert.deepEqual(page.problems, []);
+  } finally { await page.context().close(); }
+});

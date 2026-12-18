@@ -195,6 +195,14 @@ _Content:_ levels, courses, modules, lessons, materials, vocabulary, grammar,
 exercises and tests — full CRUD.
 _Students:_ list, account status, enrollments, progress, exam results.
 Admin uploads files straight to Supabase Storage and links them to lessons.
+_Bulk tools_ (approved 2026-12-18, §13): vocabulary into a lesson and
+questions into an exercise from a pasted table or CSV file (`js/csv.js`
+parses and validates, `js/admin-import.js` previews and writes; nothing is
+written until the admin confirms the preview, and every bad row is named by
+line; existing words are skipped so a re-import adds no duplicates); "Duplicate
+lesson" (`js/admin-copy.js`: draft copy with vocabulary, grammar, practice
+tasks, exercises and questions, without files or audio, rolled back on
+failure); "View as student" opens the lesson reader on the same lesson.
 
 ## 8. Database
 
@@ -352,7 +360,7 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-18_
 
-- **Browser check with a mocked Supabase (2026-12-18, scratch harness, not in
+- **Browser check with a mocked Supabase (2026-12-18, now `tests/`, was a scratch harness, not in
   the repo):** Edge driven by playwright-core at 390 px, the Supabase REST,
   auth and RPC calls answered from fixtures, the real CSP header applied.
   20 screens (student, admin, signed-out) plus the flows flashcard session,

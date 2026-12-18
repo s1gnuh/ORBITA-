@@ -20,6 +20,7 @@ import {
   textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton, iconButton,
   actions, inlineCreate, dangerZone, onSubmit, onAction, invalid, orderButtons, confirmDelete,
 } from './admin-kit.js';
+import { questionsImport } from './admin-import.js';
 
 export const QUESTION_TYPES = {
   multiple_choice: 'Trắc nghiệm',
@@ -298,6 +299,7 @@ function questionsSection(exercise, questions) {
       list,
       addMessage,
       el('div', { className: 'inline-form', children: [type, add] }),
+      questionsImport(exercise, questions),
       el('p', {
         className: 'field__hint',
         text: 'Loại câu hỏi không đổi được sau khi tạo. Muốn đổi, hãy xóa câu hỏi và thêm câu mới.',
