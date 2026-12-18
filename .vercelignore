@@ -6,6 +6,8 @@ project.md
 prompt.md
 CLAUDE.md
 tools/
+tests/
+.github/
 README.md
 README.vi.md
 LICENSE

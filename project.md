@@ -821,6 +821,19 @@ _Last updated: 2026-12-18_
   data, so they change through `sql/seed.sql` (fresh installs) and migration
   005 (existing ones).
 
+- **2026-12-18** — Upgrade roadmap approved by the user ("do them in the
+  proposed order, do not stop to ask"): (3) tests kept in the repo, (2)
+  bulk CSV import and admin productivity, (1) offline flashcard review,
+  (4) review-the-mistakes and weak-skill summary. Everything else proposed
+  (dark mode, vocabulary notebook, content analytics, data export, push
+  reminders) stays unapproved. Standing exceptions to "no build step / no
+  dependencies": `tests/` has its own `package.json` (playwright-core,
+  serve-handler, dev only) and is excluded from deployment by
+  `.vercelignore`; the app itself is unchanged. _How to apply:_ a feature
+  that reads a new table or RPC adds a fixture to `tests/support.mjs`; CI
+  (`.github/workflows/tests.yml`) runs `npm test` in `tests/` on every
+  push.
+
 ### Open questions
 - None.
 

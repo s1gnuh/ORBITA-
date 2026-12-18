@@ -1,0 +1,13 @@
+{
+  "name": "orbita-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for ORBITA. Kept apart from the app, which has no build step and no dependencies.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "serve-handler": "^6.1.8"
+  }
+}
