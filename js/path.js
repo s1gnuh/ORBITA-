@@ -23,13 +23,24 @@ import { reducedMotion } from './gamify.js';
 
 /* Whether migration 004 has been run: until it has, pages read only the
  * columns that already exist and leave the curriculum extras out. Asked
- * once per page. */
+ * once per page, and a yes is remembered for the tab (a migration is never
+ * undone), which saves a round trip before every lesson, flashcard and admin
+ * page. A no is never remembered, so running the migration takes effect at
+ * once. */
+const READY_KEY = 'orbita-curriculum';
 let ready = null;
 export function curriculumReady() {
+  try {
+    if (sessionStorage.getItem(READY_KEY) === '1') ready ??= Promise.resolve(true);
+  } catch { /* storage off: ask every time */ }
   ready ??= supabase
     .from('practice_tasks')
     .select('id', { count: 'exact', head: true })
-    .then(({ error }) => !error, () => false);
+    .then(({ error }) => {
+      if (error) return false;
+      try { sessionStorage.setItem(READY_KEY, '1'); } catch { /* storage off */ }
+      return true;
+    }, () => false);
   return ready;
 }
 

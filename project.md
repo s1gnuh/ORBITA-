@@ -367,7 +367,8 @@ _Last updated: 2026-12-18_
   accessibility 100, best practices 100, SEO 92. Two follow-ups: a valid
   `robots.txt` (the SEO miss), and `js/entry.js` now loads supabase-js only when
   localStorage holds a saved session, so a signed-out visitor no longer
-  downloads 60 KB to learn they are signed out. Not done on purpose: merging
+  downloads 60 KB to learn they are signed out. `curriculumReady()` remembers a yes in `sessionStorage`, removing a serial
+  request before every lesson, flashcard and admin page. Not done on purpose: merging
   the five CSS files (no build step by design; 250 ms estimated). One fix: search
   now folds `đ` to `d` ("da nang" finds "Đà Nẵng"). Optional
   `sql/migrations/005_vietnamese_levels.sql` renames the seven seeded levels
