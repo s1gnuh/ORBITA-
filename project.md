@@ -371,6 +371,11 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-18_
 
+- **Dead CSS removed (2026-12-18):** six rules that no markup or script used any more
+  (`.skeleton--text`, `.attachment__main`, `.card__title--link`, `.card__action`,
+  `.app-main--flush`, `.full-width`). A scan of every class in `css/` against `js/`
+  and the HTML found nothing else unused (the rest are built from template
+  strings such as `toast--${kind}`). Service worker v15.
 - **Browser check with a mocked Supabase (2026-12-18, now `tests/`, was a scratch harness, not in
   the repo):** Edge driven by playwright-core at 390 px, the Supabase REST,
   auth and RPC calls answered from fixtures, the real CSP header applied.
