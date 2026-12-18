@@ -358,7 +358,9 @@ _Last updated: 2026-12-18_
   with no i18n layer. Not verified in a real browser; checked so far: every
   module parses, a scan finds no English literal left in `js/` outside the
   intended ones (brand slogan, API values), and the static pages render
-  Vietnamese correctly in headless Edge. Service worker v9. Optional
+  Vietnamese correctly in headless Edge. The Vietnamese font subsets of Inter and Manrope are now preloaded on every page
+  and precached (the interface uses them everywhere; before, they were fetched
+  late and were missing offline). Service worker v10. Optional
   `sql/migrations/005_vietnamese_levels.sql` renames the seven seeded levels
   (not yet run by the user; the app works without it, level names just stay
   English until it is).
