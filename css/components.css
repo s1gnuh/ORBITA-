@@ -580,11 +580,6 @@ img.cover-art--thumb { object-fit: cover; padding: 0; }
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
-.skeleton--text {
-  height: 0.875rem;
-  border-radius: var(--radius-sm);
-}
-
 .skeleton--card { height: 7rem; }
 
 @keyframes skeleton-pulse {
@@ -853,13 +848,6 @@ a.row__body {
   background: var(--surface);
 }
 
-.attachment__main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 /* Kept visually apart so a delete is never one mis-tap from a save. */
 .danger-zone {
   margin-top: var(--space-10);
@@ -1035,15 +1023,6 @@ span.row__sub { display: block; }
 }
 
 .card__top:empty { display: none; }
-
-.card__title--link {
-  display: block;
-  color: var(--ink);
-}
-
-.card__title--link:active { color: var(--accent); }
-
-.card__action { align-self: flex-start; }
 
 .badge--block {
   display: block;
