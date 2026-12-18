@@ -262,6 +262,7 @@ không bao giờ bị ngắt.
 | Việc | Cách làm |
 |---|---|
 | Sinh lại icon | `node tools/make-icons.mjs` |
+| Chạy kiểm thử trình duyệt | `cd tests && npm install && npm test` (xem `tests/README.md`) |
 | Cập nhật supabase-js | Làm theo `tools/README.md`, rồi sửa đường dẫn import trong `js/supabase.js` |
 | Thay đổi file khung ứng dụng | Cập nhật `PRECACHE` trong `service-worker.js` và tăng `VERSION` |
 | Thay đổi schema | Sửa `sql/schema.sql` cho bản cài mới và thêm file đánh số trong `sql/migrations/` |

@@ -263,6 +263,7 @@ so an exercise in progress is never interrupted.
 | Task | How |
 |---|---|
 | Regenerate icons | `node tools/make-icons.mjs` |
+| Run the browser tests | `cd tests && npm install && npm test` (see `tests/README.md`) |
 | Update supabase-js | Follow `tools/README.md`, then update the import in `js/supabase.js` |
 | Change shell files | Update `PRECACHE` in `service-worker.js` and bump `VERSION` |
 | Change the schema | Edit `sql/schema.sql` for fresh installs and add a numbered file in `sql/migrations/` |
