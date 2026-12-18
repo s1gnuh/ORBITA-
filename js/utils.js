@@ -142,3 +142,18 @@ export function emptyState(target, { title, text, action }) {
     }),
   );
 }
+
+/* Lower-cases and strips accents (đ included), so "da nang" finds "Đà Nẵng". */
+export const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
+
+/* A score as a whole percentage; 0 when there is nothing to score against. */
+export function scorePct(score, max) {
+  return Number(max) > 0 ? Math.round((Number(score) / Number(max)) * 100) : 0;
+}
+
+export function byOrder(a, b) {
+  return a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
+}
+
+/* The › at the end of a tappable row. */
+export const chevron = () => el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } });

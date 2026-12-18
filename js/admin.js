@@ -22,16 +22,17 @@
 import { supabase, describeError, coverUrl, openSigned } from './supabase.js';
 import { BUCKETS, STORAGE_PATH, UPLOAD_LIMITS, CEFR_LEVELS, SKILLS, skillInfo } from './config.js';
 import { curriculumReady } from './path.js';
+import { levelChip } from './progress.js';
 import { requireAuth } from './auth.js';
 import { renderNav, setActiveNav } from './navigation.js';
 import {
   qs, el, clear, emptyState, setMessage, formatDate, formatDuration,
-  formatBytes, validateFile, skeletonList, percent,
+  formatBytes, validateFile, skeletonList, percent, scorePct,
 } from './utils.js';
 import {
   registerRefresh, paint, setTitle, collapsible, formMessage, intro, sectionHead, backLink,
   field, textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton,
-  levelChip, stat, actions, inlineCreate, dangerZone, onSubmit, onAction, invalid,
+  stat, actions, inlineCreate, dangerZone, onSubmit, onAction, invalid,
   orderButtons, normalizedMime, kindFromMime, uploadBody, storageName, removeFiles,
   lessonFilePaths, confirmDelete, filterBox,
 } from './admin-kit.js';
@@ -1212,7 +1213,7 @@ async function viewStudent(ctx, id) {
     results.append(el('p', { className: 'text-muted text-sm', text: 'Chưa nộp bài tập hay bài kiểm tra nào.' }));
   }
   for (const attempt of attemptsResult.data) {
-    const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
+    const pct = scorePct(attempt.score, attempt.max_score);
     results.append(
       el('a', {
         className: 'row row--interactive',

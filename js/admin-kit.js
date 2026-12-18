@@ -7,7 +7,7 @@
 
 import { supabase, describeError } from './supabase.js';
 import { UPLOAD_LIMITS } from './config.js';
-import { qs, el, clear, setMessage, setBusy } from './utils.js';
+import { qs, el, clear, setMessage, setBusy, fold } from './utils.js';
 import { confirmDialog, debounce } from './ui.js';
 
 /* --- Router hooks -------------------------------------------------------
@@ -148,10 +148,6 @@ export function iconButton(symbol, label, disabled) {
     text: symbol,
     attrs: { type: 'button', 'aria-label': label, title: label, disabled },
   });
-}
-
-export function levelChip(code) {
-  return el('span', { className: 'level-chip', text: code, attrs: { 'data-level': code } });
 }
 
 export function stat(value, label, sub) {
@@ -387,7 +383,6 @@ export function confirmDelete(title, body, confirmLabel = 'Xóa') {
 /* A search box that filters a list in place by its visible text. For lists
  * of a few hundred rows this is instant and needs no extra query. */
 export function filterBox(list, { label, placeholder }) {
-  const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const input = el('input', {
     className: 'input search__input',
     attrs: { type: 'search', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' },

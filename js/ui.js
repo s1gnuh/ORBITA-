@@ -31,6 +31,14 @@ export function toast(message, { tone = 'neutral', duration = 3200 } = {}) {
   return node;
 }
 
+/* Adds a <dialog> to the page and opens it modally; browsers without
+ * showModal get a plain open dialog. */
+export function presentDialog(dialog) {
+  document.body.append(dialog);
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+}
+
 /* --- Confirmation dialog -------------------------------------------------
  * Resolves true when confirmed, false when cancelled, dismissed with Escape
  * or by tapping the backdrop. The native <dialog> gives focus trapping and
@@ -81,9 +89,7 @@ export function confirmDialog({ title, body, confirmLabel = 'Xác nhận', cance
       if (event.target === dialog) finish(false);
     });
 
-    document.body.append(dialog);
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    presentDialog(dialog);
     /* A destructive question starts on the safe answer. */
     (danger ? cancel : confirm).focus();
   });

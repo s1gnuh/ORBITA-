@@ -9,11 +9,6 @@
 export const SUPABASE_URL = 'https://vltbhkerasdfocpuhfoc.supabase.co';
 export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0KC9HL_sf8lcqsqYA0QHRA_3B_QQlol';
 
-export const APP = {
-  name: 'ORBITA',
-  slogan: 'Your knowledge. Your orbit.',
-};
-
 /* Storage buckets, mirroring sql/schema.sql. The path builders encode the
  * conventions the storage policies depend on, so uploads stay readable. */
 export const BUCKETS = {

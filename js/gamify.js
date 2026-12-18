@@ -19,7 +19,7 @@ import { supabase } from './supabase.js';
 import { ROUTES } from './config.js';
 import { el } from './utils.js';
 import { icon } from './navigation.js';
-import { toast, haptic } from './ui.js';
+import { toast, haptic, presentDialog } from './ui.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ZONE_KEY = 'orbita-zone-sent';
@@ -274,9 +274,7 @@ export function celebrate(items) {
     dialog.addEventListener('cancel', (event) => { event.preventDefault(); finish(); });
     dialog.addEventListener('click', (event) => { if (event.target === dialog) finish(); });
 
-    document.body.append(dialog);
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    presentDialog(dialog);
     done.focus();
   });
 }

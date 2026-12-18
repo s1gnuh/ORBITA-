@@ -10,7 +10,7 @@
 import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
-import { qs, el, clear, emptyState, setMessage, param, formatDate } from './utils.js';
+import { qs, el, clear, emptyState, setMessage, param, formatDate, byOrder } from './utils.js';
 import { loadOutline, flattenLessons } from './courses.js';
 import { pronunciationButton, collocationList } from './lessons.js';
 import { curriculumReady } from './path.js';
@@ -82,7 +82,7 @@ export async function initVocabulary() {
 
 async function loadWords(lessonId, courseId) {
   const order = (rows) =>
-    [...rows].sort((a, b) => a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at)));
+    [...rows].sort(byOrder);
 
   if (lessonId) {
     const [words, lesson] = await Promise.all([

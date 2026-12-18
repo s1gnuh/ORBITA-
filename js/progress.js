@@ -9,7 +9,7 @@ import { supabase, describeError, coverUrl } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
 import { renderNav, icon } from './navigation.js';
-import { qs, el, clear, emptyState, formatDate, percent } from './utils.js';
+import { qs, el, clear, emptyState, formatDate, percent, chevron, scorePct, byOrder } from './utils.js';
 import { endOfToday } from './srs.js';
 import { loadStats, orbitFor, badges, badgeTile, weekStrip, countUp } from './gamify.js';
 import { loadPath, skillBars } from './path.js';
@@ -44,10 +44,6 @@ export async function loadEnrolledCourses() {
       );
       return { ...row.courses, enrolledAt: row.enrolled_at, lessons };
     });
-}
-
-function byOrder(a, b) {
-  return a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
 }
 
 /* lesson id -> { status, last_viewed_at, completed_at } for the current user. */
@@ -203,13 +199,13 @@ export function lessonLink(lessonId, title, sub, badge, iconName = 'learning') {
         children: [el('p', { className: 'row__title', text: title }), sub ? el('p', { className: 'row__sub', text: sub }) : null],
       }),
       badge ?? null,
-      el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+      chevron(),
     ],
   });
 }
 
 export function resultRow(attempt) {
-  const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
+  const pct = scorePct(attempt.score, attempt.max_score);
   return el('a', {
     className: 'row row--interactive',
     attrs: { href: `${ROUTES.exercise}?attempt=${attempt.id}` },
@@ -343,7 +339,7 @@ export async function initMyLearning() {
                 }),
               ],
             }),
-            el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+            chevron(),
           ],
         })]),
       ),

@@ -14,7 +14,7 @@
  */
 
 import { supabase } from './supabase.js';
-import { el, formatDate } from './utils.js';
+import { el, formatDate, scorePct } from './utils.js';
 import {
   refresh, paint, setTitle, collapsible, expand, formMessage, sectionHead, backLink, field,
   textInput, textArea, selectInput, checkbox, button, smallButton, deleteButton, iconButton,
@@ -579,7 +579,7 @@ function resultsSection(attempts) {
   }
 
   for (const attempt of attempts) {
-    const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
+    const pct = scorePct(attempt.score, attempt.max_score);
     list.append(
       el('a', {
         className: 'row row--interactive',

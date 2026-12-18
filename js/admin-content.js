@@ -165,23 +165,26 @@ function vocabularyEditor(entry, curriculum) {
   return form;
 }
 
-function pronunciationControl(entry) {
+/* An audio file attached to a row (a word's pronunciation, a task's model
+ * audio): upload or replace, play, remove. `row.audio_path` is the stored
+ * path; `pathFor` builds the Storage path for a new upload. */
+function audioControl({ table, row, pathFor, label, ariaLabel }) {
   const message = formMessage();
   const file = el('input', {
     className: 'file-input',
     attrs: {
       type: 'file',
-      'aria-label': 'Âm thanh phát âm',
+      'aria-label': ariaLabel,
       accept: [...UPLOAD_LIMITS.audio.mime, '.mp3', '.m4a', '.wav'].join(','),
     },
   });
-  const upload = smallButton(entry.audio_path ? 'Thay âm thanh' : 'Tải âm thanh lên', 'secondary');
-  const play = smallButton('Phát', 'quiet', { hidden: !entry.audio_path });
+  const upload = smallButton(row.audio_path ? 'Thay âm thanh' : 'Tải âm thanh lên', 'secondary');
+  const play = smallButton('Phát', 'quiet', { hidden: !row.audio_path });
   const remove = deleteButton('Gỡ âm thanh');
-  remove.hidden = !entry.audio_path;
+  remove.hidden = !row.audio_path;
 
   onAction(play, message, '…', async () => {
-    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(entry.audio_path, 300);
+    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(row.audio_path, 300);
     if (error) throw error;
     await new Audio(data.signedUrl).play();
   });
@@ -193,38 +196,54 @@ function pronunciationControl(entry) {
     const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS.audio);
     if (problem) throw invalid(problem);
 
-    const path = STORAGE_PATH.vocabAudio(entry.id, storageName(chosen.name));
+    const path = pathFor(storageName(chosen.name));
     const { error: uploadError } = await supabase.storage
       .from(BUCKETS.media)
       .upload(path, uploadBody(chosen, mime), { contentType: mime, upsert: false });
     if (uploadError) throw uploadError;
 
-    const { error } = await supabase.from('vocabulary').update({ audio_path: path }).eq('id', entry.id);
+    const { error } = await supabase.from(table).update({ audio_path: path }).eq('id', row.id);
     if (error) {
       await removeFiles(BUCKETS.media, [path]);
       throw error;
     }
-    await removeFiles(BUCKETS.media, [entry.audio_path]);
+    await removeFiles(BUCKETS.media, [row.audio_path]);
     await refresh();
   });
 
   onAction(remove, message, '…', async () => {
-    const { error } = await supabase.from('vocabulary').update({ audio_path: null }).eq('id', entry.id);
+    const { error } = await supabase.from(table).update({ audio_path: null }).eq('id', row.id);
     if (error) throw error;
-    await removeFiles(BUCKETS.media, [entry.audio_path]);
+    await removeFiles(BUCKETS.media, [row.audio_path]);
     await refresh();
   });
 
   return el('div', {
     className: 'upload-box stack stack--tight',
     children: [
-      el('p', { className: 'field__label', text: 'Phát âm' }),
+      el('p', { className: 'field__label', text: label }),
       message,
       file,
       actions(upload, play, remove),
     ],
   });
 }
+
+const pronunciationControl = (entry) => audioControl({
+  table: 'vocabulary',
+  row: entry,
+  pathFor: (name) => STORAGE_PATH.vocabAudio(entry.id, name),
+  label: 'Phát âm',
+  ariaLabel: 'Âm thanh phát âm',
+});
+
+const taskAudioControl = (lesson, task) => audioControl({
+  table: 'practice_tasks',
+  row: task,
+  pathFor: (name) => STORAGE_PATH.taskAudio(lesson.id, name),
+  label: 'Âm thanh mẫu (tùy chọn)',
+  ariaLabel: 'Âm thanh mẫu',
+});
 
 /* --- Grammar ------------------------------------------------------------ */
 
@@ -475,61 +494,4 @@ function taskEditor(lesson, task) {
     return 'Đã lưu.';
   });
   return form;
-}
-
-function taskAudioControl(lesson, task) {
-  const message = formMessage();
-  const file = el('input', {
-    className: 'file-input',
-    attrs: { type: 'file', 'aria-label': 'Âm thanh mẫu', accept: [...UPLOAD_LIMITS.audio.mime, '.mp3', '.m4a', '.wav'].join(',') },
-  });
-  const upload = smallButton(task.audio_path ? 'Thay âm thanh' : 'Tải âm thanh lên', 'secondary');
-  const play = smallButton('Phát', 'quiet', { hidden: !task.audio_path });
-  const remove = deleteButton('Gỡ âm thanh');
-  remove.hidden = !task.audio_path;
-
-  onAction(play, message, '…', async () => {
-    const { data, error } = await supabase.storage.from(BUCKETS.media).createSignedUrl(task.audio_path, 300);
-    if (error) throw error;
-    await new Audio(data.signedUrl).play();
-  });
-
-  onAction(upload, message, 'Đang tải lên…', async () => {
-    const chosen = file.files[0];
-    if (!chosen) throw invalid('Hãy chọn tệp âm thanh trước.');
-    const mime = normalizedMime(chosen);
-    const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS.audio);
-    if (problem) throw invalid(problem);
-
-    const path = STORAGE_PATH.taskAudio(lesson.id, storageName(chosen.name));
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKETS.media)
-      .upload(path, uploadBody(chosen, mime), { contentType: mime, upsert: false });
-    if (uploadError) throw uploadError;
-
-    const { error } = await supabase.from('practice_tasks').update({ audio_path: path }).eq('id', task.id);
-    if (error) {
-      await removeFiles(BUCKETS.media, [path]);
-      throw error;
-    }
-    await removeFiles(BUCKETS.media, [task.audio_path]);
-    await refresh();
-  });
-
-  onAction(remove, message, '…', async () => {
-    const { error } = await supabase.from('practice_tasks').update({ audio_path: null }).eq('id', task.id);
-    if (error) throw error;
-    await removeFiles(BUCKETS.media, [task.audio_path]);
-    await refresh();
-  });
-
-  return el('div', {
-    className: 'upload-box stack stack--tight',
-    children: [
-      el('p', { className: 'field__label', text: 'Âm thanh mẫu (tùy chọn)' }),
-      message,
-      file,
-      actions(upload, play, remove),
-    ],
-  });
 }

@@ -14,8 +14,8 @@
 import { supabase, describeError } from './supabase.js';
 import { ROUTES, SKILLS, skillInfo } from './config.js';
 import { icon } from './navigation.js';
-import { el, clear } from './utils.js';
-import { toast, haptic } from './ui.js';
+import { el, clear, chevron } from './utils.js';
+import { toast, haptic, presentDialog } from './ui.js';
 import { levelChip, progressBar } from './progress.js';
 import { reducedMotion } from './gamify.js';
 
@@ -333,9 +333,7 @@ function sheet(labelledBy, children) {
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   });
   dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
-  document.body.append(dialog);
-  if (typeof dialog.showModal === 'function') dialog.showModal();
-  else dialog.setAttribute('open', '');
+  presentDialog(dialog);
   return { dialog, close };
 }
 
@@ -359,7 +357,7 @@ function topicSheet(topic, index, chapter, chapterIndex, state) {
     return el('li', {
       children: [
         open
-          ? el('a', { className: 'row row--interactive', attrs: { href: `${ROUTES.lesson}?id=${lesson.id}` }, children: [...body, el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } })] })
+          ? el('a', { className: 'row row--interactive', attrs: { href: `${ROUTES.lesson}?id=${lesson.id}` }, children: [...body, chevron()] })
           : el('div', { className: 'row', children: body }),
       ],
     });
@@ -453,7 +451,7 @@ function levelList(levels, currentId, onPick) {
               level.description ? el('span', { className: 'row__sub', text: level.description }) : null,
             ],
           }),
-          level.id === currentId ? el('span', { className: 'badge badge--success', text: 'Hiện tại' }) : el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+          level.id === currentId ? el('span', { className: 'badge badge--success', text: 'Hiện tại' }) : chevron(),
         ],
       });
       button.addEventListener('click', () => onPick(level.id));

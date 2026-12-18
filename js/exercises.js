@@ -13,7 +13,7 @@
 import { supabase, describeError } from './supabase.js';
 import { ROUTES } from './config.js';
 import { requireAuth } from './auth.js';
-import { qs, el, clear, setMessage, setBusy, formatDate, formatDuration, param } from './utils.js';
+import { qs, el, clear, setMessage, setBusy, formatDate, formatDuration, param, chevron, scorePct } from './utils.js';
 import { confirmDialog, haptic } from './ui.js';
 import { loadStats, checkRewards, trackStudyTime, countUp, xpChip, reducedMotion } from './gamify.js';
 
@@ -67,10 +67,6 @@ function setHeader(title) {
 function points(value) {
   const n = Math.round(Number(value) * 100) / 100;
   return Number.isFinite(n) ? String(n) : '0';
-}
-
-function scorePct(score, max) {
-  return Number(max) > 0 ? Math.round((Number(score) / Number(max)) * 100) : 0;
 }
 
 function kindLabel(kind) {
@@ -177,7 +173,7 @@ async function showIntro(exerciseId) {
                     className: `badge ${attempt.passed ? 'badge--success' : 'badge--danger'}`,
                     text: `${scorePct(attempt.score, attempt.max_score)}%`,
                   }),
-                  el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+                  chevron(),
                 ],
               }),
             ),

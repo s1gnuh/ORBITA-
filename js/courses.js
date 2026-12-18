@@ -4,7 +4,7 @@ import { supabase, describeError } from './supabase.js';
 import { ROUTES, CEFR_LEVELS } from './config.js';
 import { requireAuth } from './auth.js';
 import { renderNav, icon } from './navigation.js';
-import { qs, el, clear, emptyState, setMessage, setBusy, formatDuration, param } from './utils.js';
+import { qs, el, clear, emptyState, setMessage, setBusy, formatDuration, param, chevron, fold } from './utils.js';
 import { debounce } from './ui.js';
 import { loadProgress, summarise, progressBar, levelChip, courseCover } from './progress.js';
 import { renderPath } from './path.js';
@@ -94,7 +94,6 @@ export async function initExplore() {
     let query = '';
 
     /* Matches title, description and level, ignoring case and accents. */
-    const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const matches = (course) => {
       if (!query) return true;
       const haystack = fold(`${course.title} ${course.description ?? ''} ${course.levels?.code ?? ''} ${course.levels?.name ?? ''}`);
@@ -378,7 +377,7 @@ function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
           ? el('a', {
               className: `outline__lesson outline__lesson--link${isNext ? ' is-next' : ''}`,
               attrs: { href: `${ROUTES.lesson}?id=${lesson.id}`, ...(isNext ? { 'aria-current': 'step' } : {}) },
-              children: [step, body, el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } })],
+              children: [step, body, chevron()],
             })
           : el('div', { className: 'outline__lesson', children: [step, body] }),
       ],

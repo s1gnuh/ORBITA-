@@ -9,7 +9,7 @@ import { supabase, describeError, openSigned } from './supabase.js';
 import { ROUTES, BUCKETS, skillInfo } from './config.js';
 import { requireAuth } from './auth.js';
 import { icon } from './navigation.js';
-import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param } from './utils.js';
+import { qs, el, clear, emptyState, renderParagraphs, setMessage, setBusy, formatDuration, param, chevron, scorePct, byOrder } from './utils.js';
 import { recordLessonView, setLessonComplete, levelChip } from './progress.js';
 import { loadOutline, flattenLessons } from './courses.js';
 import { checkRewards, trackStudyTime } from './gamify.js';
@@ -115,7 +115,7 @@ export async function initLesson() {
       sections.push(el('section', { className: 'section', children: [prose] }));
     }
 
-    const ordered = (rows) => [...rows].sort((a, b) => a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at)));
+    const ordered = (rows) => [...rows].sort(byOrder);
 
     if (attachments.length) sections.push(await mediaSection(ordered(attachments)));
     if (vocabulary.length) sections.push(vocabularySection(ordered(vocabulary), id));
@@ -155,7 +155,7 @@ async function bestScores(exerciseIds) {
       .not('submitted_at', 'is', null),
   );
   for (const row of rows) {
-    const pct = row.max_score > 0 ? Math.round((row.score / row.max_score) * 100) : 0;
+    const pct = scorePct(row.score, row.max_score);
     const current = best.get(row.exercise_id);
     if (!current || pct > current.pct) best.set(row.exercise_id, { pct, passed: row.passed });
   }
@@ -460,7 +460,7 @@ function exercisesSection(exercises, best) {
                     text: `Cao nhất ${result.pct}%`,
                   })
                 : null,
-              el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+              chevron(),
             ],
           });
         }),
