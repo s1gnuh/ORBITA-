@@ -945,6 +945,14 @@ a.row__body {
   font-size: var(--text-base);
 }
 
+/* The switch link keeps its look but gets a full-size touch area. */
+.auth__footer a {
+  display: inline-block;
+  padding: var(--space-3) var(--space-1);
+  margin: calc(var(--space-3) * -1) 0;
+  font-weight: var(--weight-medium);
+}
+
 .field__label-row {
   display: flex;
   align-items: baseline;

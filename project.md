@@ -363,7 +363,10 @@ _Last updated: 2026-12-18_
   the path's first stop overlapped its chapter header (`ol[role=list]` in
   `reset.css` beat `.path-track`'s padding), the exercise facts grid lost its
   bottom margin (`.facts` reset beat `.section`), and long admin placeholders
-  were cut off. Still not covered: real data, real audio/images, real devices,
+  were cut off. Request counts per screen were also checked (no redundant
+  queries) and every control has an accessible name; the only touch target
+  under 40 px was the login/register/forgot footer link, now padded to 44 px.
+  Still not covered: real data, real audio/images, real devices,
   installed-PWA behaviour.
 - **Vietnamese interface pass (2026-12-18, user's answer to the open
   question):** every screen, student and admin, is now in Vietnamese; the
