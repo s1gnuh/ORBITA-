@@ -133,7 +133,7 @@ async function showIntro(exerciseId) {
         overview.duration_minutes && !overview.open_attempt
           ? el('p', {
               className: 'alert alert--info',
-              text: `Đồng hồ bắt đầu chạy khi bạn bấm Bắt đầu và vẫn chạy nếu bạn rời trang. Khi về 0, bài làm sẽ tự động được nộp.`,
+              text: `Đồng hồ bắt đầu chạy khi bạn mở bài và vẫn chạy nếu bạn rời trang. Khi về 0, bài làm sẽ tự động được nộp.`,
             })
           : null,
         exhausted ? el('p', { className: 'alert alert--info', text: 'Bạn đã dùng hết số lượt làm của bài này.' }) : null,

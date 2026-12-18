@@ -544,7 +544,7 @@ function moduleCard(module, index, modules, message, curriculum) {
     ? module.lessons.flatMap((l) => l.exercises ?? []).find((x) => x.id === module.assessment_exercise_id)
     : null;
 
-  const addLesson = inlineCreate('Tiêu đề bài học mới', 'Thêm bài học', async (title) => {
+  const addLesson = inlineCreate('Bài học mới', 'Thêm bài học', async (title) => {
     /* New lessons start as drafts so a half-written lesson never reaches a
      * student in an already published course. */
     const { data, error } = await supabase

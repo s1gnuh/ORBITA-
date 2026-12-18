@@ -352,6 +352,19 @@ deployment through Vercel succeeds.
 
 _Last updated: 2026-12-18_
 
+- **Browser check with a mocked Supabase (2026-12-18, scratch harness, not in
+  the repo):** Edge driven by playwright-core at 390 px, the Supabase REST,
+  auth and RPC calls answered from fixtures, the real CSP header applied.
+  20 screens (student, admin, signed-out) plus the flows flashcard session,
+  exercise attempt → submit → result, lesson complete, topic and level sheets,
+  sign-out and delete confirmations, admin lesson editors: no console error,
+  no CSP violation, no horizontal overflow, no English left outside lesson
+  content. It found and fixed three layout bugs that predate the translation:
+  the path's first stop overlapped its chapter header (`ol[role=list]` in
+  `reset.css` beat `.path-track`'s padding), the exercise facts grid lost its
+  bottom margin (`.facts` reset beat `.section`), and long admin placeholders
+  were cut off. Still not covered: real data, real audio/images, real devices,
+  installed-PWA behaviour.
 - **Vietnamese interface pass (2026-12-18, user's answer to the open
   question):** every screen, student and admin, is now in Vietnamese; the
   learning content stays English (see §13). Strings were translated in place,

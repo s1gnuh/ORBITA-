@@ -45,7 +45,7 @@ export function vocabularySection(lesson, levelId, entries, curriculum = false) 
   }
   entries.forEach((entry, index) => list.append(vocabularyCard(entry, index, entries, message, curriculum)));
 
-  const add = inlineCreate('Từ hoặc cụm từ mới', 'Thêm từ', async (term) => {
+  const add = inlineCreate('Từ hoặc cụm từ', 'Thêm từ', async (term) => {
     const { data, error } = await supabase
       .from('vocabulary')
       .insert({ lesson_id: lesson.id, level_id: levelId, term, sort_order: entries.length })
@@ -267,7 +267,7 @@ export function grammarSection(lesson, levelId, topics) {
   }
   topics.forEach((topic, index) => list.append(grammarCard(topic, index, topics, message)));
 
-  const add = inlineCreate('Chủ điểm ngữ pháp mới', 'Thêm chủ điểm', async (title) => {
+  const add = inlineCreate('Chủ điểm mới', 'Thêm chủ điểm', async (title) => {
     const { data, error } = await supabase
       .from('grammar_topics')
       .insert({ lesson_id: lesson.id, level_id: levelId, title, sort_order: topics.length })
@@ -394,7 +394,7 @@ export function tasksSection(lesson, tasks) {
 
   const kind = selectInput('new-task-kind', TASK_KINDS.map((k) => ({ value: k.value, label: k.label })), 'speaking');
   kind.setAttribute('aria-label', 'Loại bài tập');
-  const add = inlineCreate('Đề bài, ví dụ “Describe your family.”', 'Thêm bài tập', async (prompt) => {
+  const add = inlineCreate('Đề bài mới', 'Thêm bài tập', async (prompt) => {
     const { data, error } = await supabase
       .from('practice_tasks')
       .insert({ lesson_id: lesson.id, kind: kind.value, prompt, sort_order: tasks.length })

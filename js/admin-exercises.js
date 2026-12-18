@@ -81,7 +81,7 @@ export function exercisesSection(lesson, exercises) {
     );
   });
 
-  const add = inlineCreate('Tiêu đề bài tập hoặc bài kiểm tra mới', 'Thêm bài tập', async (title) => {
+  const add = inlineCreate('Tên bài mới', 'Thêm bài tập', async (title) => {
     const { data, error } = await supabase
       .from('exercises')
       .insert({ lesson_id: lesson.id, title, sort_order: exercises.length, is_published: false })
