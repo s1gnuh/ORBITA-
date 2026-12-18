@@ -16,7 +16,7 @@ export async function initProfile() {
   renderNav();
 
   qs('#profile-initials').textContent = initials(profile.full_name, profile.email);
-  qs('#profile-name').textContent = profile.full_name || 'Add your name';
+  qs('#profile-name').textContent = profile.full_name || 'Thêm tên của bạn';
   qs('#profile-email').textContent = profile.email;
   qs('#profile-admin-link').hidden = !isAdmin(profile);
 
@@ -31,13 +31,13 @@ export async function initProfile() {
     setMessage(message, '');
     const input = form.elements.fullName;
     const fullName = input.value.trim();
-    if (!validateField(input, fullName.length < 2 ? 'Enter your name.' : null)) {
+    if (!validateField(input, fullName.length < 2 ? 'Hãy nhập tên của bạn.' : null)) {
       input.focus();
       return;
     }
 
     const submit = qs('#profile-save', form);
-    setBusy(submit, true, 'Saving…');
+    setBusy(submit, true, 'Đang lưu…');
     const { error } = await supabase.from('profiles').update({ full_name: fullName }).eq('id', profile.id);
     setBusy(submit, false);
 
@@ -48,7 +48,7 @@ export async function initProfile() {
     await getProfile({ force: true });
     qs('#profile-name').textContent = fullName;
     qs('#profile-initials').textContent = initials(fullName, profile.email);
-    toast('Changes saved', { tone: 'success' });
+    toast('Đã lưu thay đổi', { tone: 'success' });
   });
 
   /* Theme applies the moment it is chosen; there is nothing to save. */
@@ -63,11 +63,11 @@ export async function initProfile() {
   const newCards = qs('#new-cards');
   const chosen = getDailyNewCards();
   for (const count of NEW_CARD_OPTIONS) {
-    newCards.append(el('option', { text: `${count} cards`, attrs: { value: count, selected: count === chosen } }));
+    newCards.append(el('option', { text: `${count} thẻ`, attrs: { value: count, selected: count === chosen } }));
   }
   newCards.addEventListener('change', () => {
     setDailyNewCards(Number(newCards.value));
-    toast(`Up to ${newCards.value} new cards a day`, { tone: 'success' });
+    toast(`Tối đa ${newCards.value} thẻ mới mỗi ngày`, { tone: 'success' });
   });
 
   initInstall();
@@ -75,9 +75,9 @@ export async function initProfile() {
 
   qs('#sign-out').addEventListener('click', async () => {
     const ok = await confirmDialog({
-      title: 'Sign out of ORBITA?',
-      body: 'Your progress is saved to your account. Sign in again any time.',
-      confirmLabel: 'Sign out',
+      title: 'Đăng xuất khỏi ORBITA?',
+      body: 'Tiến độ của bạn đã được lưu vào tài khoản. Bạn có thể đăng nhập lại bất cứ lúc nào.',
+      confirmLabel: 'Đăng xuất',
     });
     if (ok) signOut();
   });
@@ -100,7 +100,7 @@ function initInstall() {
 
   button.addEventListener('click', async () => {
     const outcome = await promptInstall();
-    if (outcome === 'accepted') toast('ORBITA is being added to your home screen', { tone: 'success' });
+    if (outcome === 'accepted') toast('ORBITA đang được thêm vào màn hình chính', { tone: 'success' });
     sync();
   });
 
@@ -119,7 +119,7 @@ async function initProgress(profile) {
   const avatar = qs('#profile-avatar');
   avatar.replaceChildren(orbitAvatar(initials(profile.full_name, profile.email), orbit));
   const xp = qs('#profile-xp');
-  xp.textContent = `${stats.total_xp} XP · ${stats.streak}-day streak`;
+  xp.textContent = `${stats.total_xp} XP · chuỗi ${stats.streak} ngày`;
   xp.hidden = false;
 
   const host = qs('#goal-options');
@@ -132,11 +132,11 @@ async function initProgress(profile) {
       current = option.xp;
       try {
         await setDailyGoal(profile.id, option.xp);
-        toast(`Daily goal: ${option.xp} XP`, { tone: 'success' });
+        toast(`Mục tiêu hằng ngày: ${option.xp} XP`, { tone: 'success' });
       } catch {
         current = previous;
         for (const other of qsa('input[name="goal"]')) other.checked = Number(other.value) === previous;
-        toast('Your goal could not be saved. Try again.', { tone: 'error' });
+        toast('Không lưu được mục tiêu của bạn. Hãy thử lại.', { tone: 'error' });
       }
     });
     host.append(el('label', {

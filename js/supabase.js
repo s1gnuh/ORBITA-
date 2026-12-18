@@ -22,19 +22,45 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 /* Postgres error codes surface as jargon. Translate the handful a student or
  * admin can actually trigger, and pass anything else through. */
 const MESSAGES = {
-  '23505': 'That record already exists.',
-  '23503': 'That item is still referenced by something else.',
-  '42501': 'You do not have permission to do that.',
-  'PGRST116': 'That record could not be found.',
+  '23505': 'Bản ghi này đã tồn tại.',
+  '23503': 'Mục này vẫn đang được dùng ở nơi khác.',
+  '42501': 'Bạn không có quyền thực hiện thao tác này.',
+  'PGRST116': 'Không tìm thấy bản ghi này.',
 };
+
+/* Messages raised by the SQL functions are written in English; show the
+ * Vietnamese wording without having to re-run the SQL. */
+const SERVER_MESSAGES = [
+  [/^This exercise is not available to you\./, 'Bài tập này hiện không dành cho bạn.'],
+  [/^You have used all (\d+) attempts for this exercise\./, (m) => `Bạn đã dùng hết ${m[1]} lượt làm bài tập này.`],
+  [/^This exercise has no questions yet\./, 'Bài tập này chưa có câu hỏi.'],
+  [/^That attempt could not be found\./, 'Không tìm thấy lượt làm bài này.'],
+  [/^This attempt has not been submitted yet\./, 'Lượt làm bài này chưa được nộp.'],
+  [/^Sign in first\./, 'Hãy đăng nhập trước.'],
+  /* Supabase Auth */
+  [/user already registered/i, 'Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.'],
+  [/email not confirmed/i, 'Email chưa được xác nhận. Hãy mở hộp thư và bấm vào liên kết xác nhận.'],
+  [/password should be at least/i, 'Mật khẩu quá ngắn. Hãy dùng ít nhất 8 ký tự.'],
+  [/new password should be different/i, 'Mật khẩu mới phải khác mật khẩu cũ.'],
+  [/rate limit|only request this after|too many requests/i, 'Bạn thao tác quá nhanh. Hãy đợi một lát rồi thử lại.'],
+  [/auth session missing|invalid refresh token|jwt expired/i, 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.'],
+  [/unable to validate email|invalid format/i, 'Địa chỉ email không hợp lệ.'],
+  [/^Only an administrator may change role or status/, 'Chỉ quản trị viên mới được đổi vai trò hoặc trạng thái.'],
+  [/^The final assessment must be an exercise in one of this topic's lessons\./, 'Bài đánh giá cuối phải là một bài tập thuộc một bài học trong chủ đề này.'],
+  [/^Run sql\/migrations\//, 'Cơ sở dữ liệu chưa được cập nhật. Hãy chạy migration SQL tương ứng trước.'],
+];
 
 export function describeError(error) {
   if (!error) return '';
   if (error.code && MESSAGES[error.code]) return MESSAGES[error.code];
-  if (error.message === 'Failed to fetch') {
-    return 'Cannot reach the server. Check your connection and try again.';
+  if (error.message === 'Failed to fetch' || error.message === 'Load failed' || error.message === 'NetworkError when attempting to fetch resource.') {
+    return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
   }
-  return error.message || 'Something went wrong. Please try again.';
+  for (const [pattern, text] of SERVER_MESSAGES) {
+    const match = String(error.message ?? '').match(pattern);
+    if (match) return typeof text === 'function' ? text(match) : text;
+  }
+  return error.message || 'Đã xảy ra lỗi. Vui lòng thử lại.';
 }
 
 /* Covers sit in a public bucket, so this is a plain URL with no expiry.

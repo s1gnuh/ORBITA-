@@ -39,7 +39,7 @@ export function toast(message, { tone = 'neutral', duration = 3200 } = {}) {
 
 let dialogCount = 0;
 
-export function confirmDialog({ title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false }) {
+export function confirmDialog({ title, body, confirmLabel = 'Xác nhận', cancelLabel = 'Hủy', danger = false }) {
   return new Promise((resolve) => {
     const id = `dialog-${++dialogCount}`;
     const opener = document.activeElement;
@@ -111,14 +111,14 @@ export function enhancePasswordFields(root = document) {
     input.dataset.enhanced = '';
     const toggle = el('button', {
       className: 'input-affix',
-      attrs: { type: 'button', 'aria-label': 'Show password', 'aria-pressed': 'false', 'aria-controls': input.id || null },
+      attrs: { type: 'button', 'aria-label': 'Hiện mật khẩu', 'aria-pressed': 'false', 'aria-controls': input.id || null },
       children: [eyeIcon(EYE)],
     });
     toggle.addEventListener('click', () => {
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
       toggle.setAttribute('aria-pressed', String(show));
-      toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      toggle.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
       toggle.replaceChildren(eyeIcon(show ? EYE_OFF : EYE));
     });
     const wrap = el('div', { className: 'input-wrap' });

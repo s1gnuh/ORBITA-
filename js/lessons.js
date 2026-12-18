@@ -30,7 +30,7 @@ export async function initLesson() {
   trackStudyTime();
 
   try {
-    if (!id) throw new Error('No lesson was specified.');
+    if (!id) throw new Error('Không chỉ rõ bài học nào.');
 
     /* The curriculum columns exist only once migration 004 has run. */
     const curriculum = await curriculumReady();
@@ -48,9 +48,9 @@ export async function initLesson() {
     if (!lesson || !lesson.course_modules?.courses) {
       clear(host);
       emptyState(host, {
-        title: 'This lesson is not open to you',
-        text: 'Open its chapter from your path first, or it may have been unpublished.',
-        action: { label: 'Open your path', href: ROUTES.explore },
+        title: 'Bạn chưa mở được bài học này',
+        text: 'Hãy mở chương của bài này từ lộ trình trước, hoặc bài học có thể đã được gỡ xuất bản.',
+        action: { label: 'Mở lộ trình của bạn', href: ROUTES.explore },
       });
       return;
     }
@@ -96,7 +96,7 @@ export async function initLesson() {
                 : null,
               el('span', {
                 className: 'text-muted text-sm',
-                text: index >= 0 ? `${lesson.course_modules.title} · Lesson ${index + 1} of ${lessons.length}` : lesson.course_modules.title,
+                text: index >= 0 ? `${lesson.course_modules.title} · Bài ${index + 1}/${lessons.length}` : lesson.course_modules.title,
               }),
             ],
           }),
@@ -110,7 +110,7 @@ export async function initLesson() {
 
     const sections = [];
     if (lesson.content?.trim()) {
-      const prose = el('div', { className: 'prose' });
+      const prose = el('div', { className: 'prose', attrs: { lang: 'en' } });
       renderParagraphs(prose, lesson.content);
       sections.push(el('section', { className: 'section', children: [prose] }));
     }
@@ -125,7 +125,7 @@ export async function initLesson() {
     if (exercises.length) sections.push(exercisesSection(ordered(exercises), best));
 
     if (!sections.length) {
-      sections.push(el('p', { className: 'empty section', text: 'This lesson has no content yet.' }));
+      sections.push(el('p', { className: 'empty section', text: 'Bài học này chưa có nội dung.' }));
     }
     host.append(...sections);
 
@@ -179,7 +179,7 @@ async function mediaSection(attachments) {
 
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
   const items = attachments.map((item) => {
-    const label = item.title || item.file_name || 'Untitled file';
+    const label = item.title || item.file_name || 'Tệp chưa đặt tên';
     const url = urls.get(item.storage_path);
 
     if (item.kind === 'image') {
@@ -188,7 +188,7 @@ async function mediaSection(attachments) {
         children: [
           url
             ? el('img', { className: 'media__image', attrs: { src: url, alt: item.title ?? '', loading: 'lazy', decoding: 'async' } })
-            : el('p', { className: 'text-muted text-sm', text: 'This image could not be loaded.' }),
+            : el('p', { className: 'text-muted text-sm', text: 'Không tải được hình ảnh này.' }),
           item.title ? el('figcaption', { className: 'media__caption', text: item.title }) : null,
         ],
       });
@@ -201,14 +201,14 @@ async function mediaSection(attachments) {
           el('p', { className: 'media__title', text: label }),
           url
             ? el('audio', { className: 'media__audio', attrs: { controls: true, preload: 'metadata', src: url } })
-            : el('p', { className: 'text-muted text-sm', text: 'This recording could not be loaded.' }),
+            : el('p', { className: 'text-muted text-sm', text: 'Không tải được bản ghi âm này.' }),
           item.transcript?.trim()
             ? el('details', {
                 className: 'transcript',
                 children: [
-                  el('summary', { text: 'Transcript' }),
+                  el('summary', { text: 'Bản ghi lời thoại' }),
                   (() => {
-                    const body = el('div', { className: 'transcript__body' });
+                    const body = el('div', { className: 'transcript__body', attrs: { lang: 'en' } });
                     renderParagraphs(body, item.transcript);
                     return body;
                   })(),
@@ -219,7 +219,7 @@ async function mediaSection(attachments) {
       });
     }
 
-    const open = el('button', { className: 'btn btn--secondary btn--sm', text: 'Open PDF', attrs: { type: 'button' } });
+    const open = el('button', { className: 'btn btn--secondary btn--sm', text: 'Mở PDF', attrs: { type: 'button' } });
     open.addEventListener('click', () => openSigned(BUCKETS.media, item.storage_path, message));
     return el('div', {
       className: 'row',
@@ -233,7 +233,7 @@ async function mediaSection(attachments) {
 
   return el('section', {
     className: 'section',
-    children: [sectionTitle('Materials'), message, el('div', { className: 'stack', children: items })],
+    children: [sectionTitle('Tài liệu'), message, el('div', { className: 'stack', children: items })],
   });
 }
 
@@ -246,7 +246,7 @@ export function pronunciationButton(entry) {
   const button = el('button', {
     className: 'icon-btn icon-btn--audio',
     text: '▶',
-    attrs: { type: 'button', 'aria-label': `Play pronunciation of ${entry.term}` },
+    attrs: { type: 'button', 'aria-label': `Nghe phát âm của ${entry.term}` },
   });
   let audio = null;
   button.addEventListener('click', async () => {
@@ -276,8 +276,8 @@ function vocabularySection(entries, lessonId) {
       el('div', {
         className: 'section__head',
         children: [
-          el('h2', { className: 'section__title', text: 'Vocabulary' }),
-          el('a', { className: 'section__link', text: 'Flashcards', attrs: { href: `${ROUTES.vocabulary}?lesson=${lessonId}` } }),
+          el('h2', { className: 'section__title', text: 'Từ vựng' }),
+          el('a', { className: 'section__link', text: 'Thẻ ghi nhớ', attrs: { href: `${ROUTES.vocabulary}?lesson=${lessonId}` } }),
         ],
       }),
       el('ul', {
@@ -294,17 +294,17 @@ function vocabularySection(entries, lessonId) {
                   el('div', {
                     className: 'word__heading',
                     children: [
-                      el('span', { className: 'word__term', text: entry.term }),
-                      entry.phonetic ? el('span', { className: 'word__phonetic', text: entry.phonetic }) : null,
+                      el('span', { className: 'word__term', text: entry.term, attrs: { lang: 'en' } }),
+                      entry.phonetic ? el('span', { className: 'word__phonetic', text: entry.phonetic, attrs: { lang: 'en' } }) : null,
                       entry.part_of_speech ? el('span', { className: 'word__pos', text: entry.part_of_speech }) : null,
                     ],
                   }),
                   pronunciationButton(entry),
                 ],
               }),
-              entry.definition_en ? el('p', { className: 'word__definition', text: entry.definition_en }) : null,
+              entry.definition_en ? el('p', { className: 'word__definition', text: entry.definition_en, attrs: { lang: 'en' } }) : null,
               entry.meaning_vi ? el('p', { className: 'word__meaning', text: entry.meaning_vi, attrs: { lang: 'vi' } }) : null,
-              entry.example ? el('p', { className: 'word__example', text: entry.example }) : null,
+              entry.example ? el('p', { className: 'word__example', text: entry.example, attrs: { lang: 'en' } }) : null,
               entry.example_vi ? el('p', { className: 'word__example-vi', text: entry.example_vi, attrs: { lang: 'vi' } }) : null,
               collocationList(entry.collocations),
             ],
@@ -323,11 +323,11 @@ export function collocationList(text) {
   return el('div', {
     className: 'collocations',
     children: [
-      el('span', { className: 'collocations__label', text: 'Collocations' }),
+      el('span', { className: 'collocations__label', text: 'Cụm từ thường đi cùng' }),
       el('ul', {
         className: 'collocations__list plain-list',
         attrs: { role: 'list' },
-        children: items.map((item) => el('li', { className: 'collocations__item', text: item })),
+        children: items.map((item) => el('li', { className: 'collocations__item', text: item, attrs: { lang: 'en' } })),
       }),
     ],
   });
@@ -386,11 +386,11 @@ function grammarSection(topics) {
   return el('section', {
     className: 'section',
     children: [
-      sectionTitle('Grammar'),
+      sectionTitle('Ngữ pháp'),
       el('div', {
         className: 'stack',
         children: topics.map((topic) => {
-          const explanation = el('div', { className: 'prose' });
+          const explanation = el('div', { className: 'prose', attrs: { lang: 'en' } });
           renderParagraphs(explanation, topic.explanation);
           const rules = lines(topic.rules);
           const examples = lines(topic.examples);
@@ -402,7 +402,7 @@ function grammarSection(topics) {
               rules.length
                 ? el('div', {
                     children: [
-                      el('h4', { className: 'grammar__label', text: 'Rules' }),
+                      el('h4', { className: 'grammar__label', text: 'Quy tắc' }),
                       el('ul', { className: 'grammar__list', children: rules.map((text) => el('li', { text })) }),
                     ],
                   })
@@ -410,7 +410,7 @@ function grammarSection(topics) {
               examples.length
                 ? el('div', {
                     children: [
-                      el('h4', { className: 'grammar__label', text: 'Examples' }),
+                      el('h4', { className: 'grammar__label', text: 'Ví dụ' }),
                       el('ul', {
                         className: 'grammar__list grammar__list--examples',
                         children: examples.map((text) => el('li', { text })),
@@ -432,15 +432,15 @@ function exercisesSection(exercises, best) {
   return el('section', {
     className: 'section',
     children: [
-      sectionTitle('Practice'),
+      sectionTitle('Luyện tập'),
       el('div', {
         className: 'list',
         children: exercises.map((exercise) => {
           const result = best.get(exercise.id);
           const sub = [
-            exercise.kind === 'test' ? 'Test' : 'Exercise',
+            exercise.kind === 'test' ? 'Bài kiểm tra' : 'Bài tập',
             exercise.duration_minutes ? formatDuration(exercise.duration_minutes) : null,
-            exercise.passing_score ? `Pass mark ${exercise.passing_score}%` : null,
+            exercise.passing_score ? `Điểm đạt ${exercise.passing_score}%` : null,
           ].filter(Boolean).join(' · ');
           return el('a', {
             className: 'row row--interactive',
@@ -457,7 +457,7 @@ function exercisesSection(exercises, best) {
               result
                 ? el('span', {
                     className: `badge ${result.passed ? 'badge--success' : 'badge--warning'}`,
-                    text: `Best ${result.pct}%`,
+                    text: `Cao nhất ${result.pct}%`,
                   })
                 : null,
               el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
@@ -477,14 +477,14 @@ function bookmarkToggle(studentId, lessonId, initiallySaved) {
   let saved = initiallySaved;
   const button = el('button', {
     className: 'app-header__action app-header__action--end bookmark-btn',
-    attrs: { type: 'button', 'aria-label': 'Bookmark this lesson' },
+    attrs: { type: 'button', 'aria-label': 'Đánh dấu bài học này' },
     children: [icon('bookmark', 'app-header__icon')],
   });
   const message = el('p', { className: 'alert section', attrs: { hidden: true, role: 'status' } });
 
   const paint = () => {
     button.setAttribute('aria-pressed', String(saved));
-    button.title = saved ? 'Bookmarked' : 'Bookmark';
+    button.title = saved ? 'Đã đánh dấu' : 'Đánh dấu';
   };
   paint();
 
@@ -516,8 +516,8 @@ function completeSection(studentId, lessonId, initiallyDone) {
 
   const paint = () => {
     button.className = `btn btn--block ${done ? 'btn--secondary' : 'btn--primary'}`;
-    button.textContent = done ? 'Mark as not complete' : 'Mark lesson complete';
-    status.textContent = done ? 'You have completed this lesson.' : '';
+    button.textContent = done ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành bài học';
+    status.textContent = done ? 'Bạn đã hoàn thành bài học này.' : '';
     status.hidden = !done;
   };
   paint();
@@ -526,7 +526,7 @@ function completeSection(studentId, lessonId, initiallyDone) {
 
   button.addEventListener('click', async () => {
     setMessage(message, '');
-    setBusy(button, true, 'Saving…');
+    setBusy(button, true, 'Đang lưu…');
     try {
       await setLessonComplete(studentId, lessonId, !done);
       done = !done;
@@ -557,14 +557,14 @@ function pager(lessons, index, courseId) {
       className: `pager__link pager__link--${direction}`,
       attrs: { href: `${ROUTES.lesson}?id=${lesson.id}` },
       children: [
-        el('span', { className: 'pager__label', text: direction === 'prev' ? '← Previous' : 'Next →' }),
+        el('span', { className: 'pager__label', text: direction === 'prev' ? '← Bài trước' : 'Bài sau →' }),
         el('span', { className: 'pager__title', text: lesson.title }),
       ],
     });
 
   return el('nav', {
     className: 'pager',
-    attrs: { 'aria-label': 'Lessons in this course' },
+    attrs: { 'aria-label': 'Các bài học trong chương này' },
     children: [
       prev ? link(prev, 'prev') : el('span'),
       next
@@ -572,7 +572,7 @@ function pager(lessons, index, courseId) {
         : el('a', {
             className: 'pager__link pager__link--next',
             attrs: { href: `${ROUTES.course}?id=${courseId}` },
-            children: [el('span', { className: 'pager__label', text: 'Finished' }), el('span', { className: 'pager__title', text: 'Back to the chapter' })],
+            children: [el('span', { className: 'pager__label', text: 'Đã học hết' }), el('span', { className: 'pager__title', text: 'Về trang chương' })],
           }),
     ],
   });

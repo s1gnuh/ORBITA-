@@ -29,10 +29,10 @@ export const SRS = {
 };
 
 export const RATINGS = [
-  { value: 1, key: 'again', label: 'Again' },
-  { value: 2, key: 'hard', label: 'Hard' },
-  { value: 3, key: 'good', label: 'Good' },
-  { value: 4, key: 'easy', label: 'Easy' },
+  { value: 1, key: 'again', label: 'Học lại' },
+  { value: 2, key: 'hard', label: 'Khó' },
+  { value: 3, key: 'good', label: 'Tốt' },
+  { value: 4, key: 'easy', label: 'Dễ' },
 ];
 
 const MINUTE = 60 * 1000;
@@ -147,19 +147,20 @@ export function schedule(card, rating, now = new Date()) {
   return next;
 }
 
-/* "<1m", "10m", "1d", "3.5mo" — what Anki prints above each answer button. */
+/* "<1 ph", "10 ph", "1 ng", "3,5 th" — what Anki prints above each answer button. */
+const num = (value) => String(value).replace('.', ',');
 export function formatDelay(card, now = new Date()) {
   const ms = new Date(card.due_at).getTime() - now.getTime();
   if (card.state === 'learning' || card.state === 'relearning') {
     const minutes = Math.round(ms / MINUTE);
-    if (minutes < 1) return '<1m';
-    if (minutes < 60) return `${minutes}m`;
-    return `${Math.round(minutes / 6) / 10}h`;
+    if (minutes < 1) return '<1 ph';
+    if (minutes < 60) return `${minutes} ph`;
+    return `${num(Math.round(minutes / 6) / 10)} giờ`;
   }
   const days = card.interval_days;
-  if (days < 30) return `${days}d`;
-  if (days < 365) return `${Math.round(days / 3) / 10}mo`;
-  return `${Math.round(days / 36.5) / 10}y`;
+  if (days < 30) return `${days} ng`;
+  if (days < 365) return `${num(Math.round(days / 3) / 10)} th`;
+  return `${num(Math.round(days / 36.5) / 10)} năm`;
 }
 
 export function previewIntervals(card, now = new Date()) {

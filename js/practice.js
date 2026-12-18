@@ -22,15 +22,15 @@ const DRAFT_PREFIX = 'orbita-draft:';
 const RATING_PREFIX = 'orbita-self:';
 
 const KIND = {
-  repeat: { label: 'Listen and repeat', icon: 'headphones' },
-  speaking: { label: 'Speaking', icon: 'mic' },
-  writing: { label: 'Writing', icon: 'pencil' },
+  repeat: { label: 'Nghe và nhắc lại', icon: 'headphones' },
+  speaking: { label: 'Luyện nói', icon: 'mic' },
+  writing: { label: 'Luyện viết', icon: 'pencil' },
 };
 
 const RATINGS = [
-  { value: 'practice', label: 'Needs practice' },
-  { value: 'close', label: 'Getting there' },
-  { value: 'confident', label: 'Confident' },
+  { value: 'practice', label: 'Cần luyện thêm' },
+  { value: 'close', label: 'Sắp được rồi' },
+  { value: 'confident', label: 'Tự tin' },
 ];
 
 const store = {
@@ -52,10 +52,10 @@ export function practiceSection(tasks, signedUrls) {
     className: 'section',
     attrs: { 'aria-labelledby': 'practice-title' },
     children: [
-      el('h2', { className: 'section__title section__title--spaced', text: 'Speak and write', attrs: { id: 'practice-title' } }),
+      el('h2', { className: 'section__title section__title--spaced', text: 'Nói và viết', attrs: { id: 'practice-title' } }),
       el('p', {
         className: 'text-muted text-sm practice-note',
-        text: 'Practise, then compare with the model answer and rate yourself. Recordings and writing stay on this device; nothing is uploaded.',
+        text: 'Hãy luyện tập, so với đáp án mẫu rồi tự đánh giá. Bản ghi âm và bài viết chỉ nằm trên thiết bị này; không có gì được tải lên.',
       }),
       el('div', {
         className: 'stack',
@@ -112,7 +112,7 @@ function selfRating(task) {
   let current = store.get(key);
   const group = el('div', {
     className: 'self-rating',
-    attrs: { role: 'group', 'aria-label': 'How did it go?' },
+    attrs: { role: 'group', 'aria-label': 'Bạn thấy thế nào?' },
   });
   const buttons = RATINGS.map((rating) => {
     const button = el('button', {
@@ -131,7 +131,7 @@ function selfRating(task) {
   group.append(...buttons);
   return el('div', {
     className: 'stack stack--tight',
-    children: [el('p', { className: 'task__label', text: 'How did it go?' }), group],
+    children: [el('p', { className: 'task__label', text: 'Bạn thấy thế nào?' }), group],
   });
 }
 
@@ -148,14 +148,14 @@ function speakingTask(task, index, audioUrl) {
           ? el('div', {
               className: 'task__listen',
               children: [
-                el('p', { className: 'task__label', text: task.kind === 'repeat' ? 'Listen first' : 'Model audio' }),
+                el('p', { className: 'task__label', text: task.kind === 'repeat' ? 'Nghe trước' : 'Âm thanh mẫu' }),
                 el('audio', { className: 'media__audio', attrs: { controls: true, preload: 'none', src: audioUrl } }),
               ],
             })
-          : el('p', { className: 'text-muted text-sm', text: 'The model audio could not be loaded.' })
+          : el('p', { className: 'text-muted text-sm', text: 'Không tải được âm thanh mẫu.' })
         : null,
       recorder(),
-      modelAnswer(task, task.kind === 'repeat' ? 'Show the text' : 'Show a model answer'),
+      modelAnswer(task, task.kind === 'repeat' ? 'Xem văn bản' : 'Xem đáp án mẫu'),
       selfRating(task),
     ],
   });
@@ -170,7 +170,7 @@ function recordingSupported() {
 function recorder() {
   const status = el('p', { className: 'recorder__status', attrs: { role: 'status', 'aria-live': 'polite' } });
   if (!recordingSupported()) {
-    status.textContent = 'Recording is not available in this browser. Say it aloud, then compare with the model.';
+    status.textContent = 'Trình duyệt này không hỗ trợ ghi âm. Hãy đọc to, rồi so với bản mẫu.';
     return el('div', { className: 'recorder', children: [status] });
   }
 
@@ -187,11 +187,11 @@ function recorder() {
   const label = (text, iconName) => {
     button.replaceChildren(icon(iconName), el('span', { text }));
   };
-  label('Record yourself', 'mic');
+  label('Ghi âm giọng của bạn', 'mic');
 
   const tick = () => {
     const secs = Math.floor((Date.now() - started) / 1000);
-    status.textContent = `Recording… ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    status.textContent = `Đang ghi âm… ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   };
 
   const stopTracks = () => {
@@ -223,22 +223,22 @@ function recorder() {
         clipUrl = chunks.length ? URL.createObjectURL(new Blob(chunks, { type: mediaRecorder.mimeType || 'audio/webm' })) : null;
         playback.hidden = !clipUrl;
         if (clipUrl) playback.src = clipUrl;
-        status.textContent = clipUrl ? 'Listen back, then compare with the model.' : 'Nothing was recorded. Try again.';
-        label('Record again', 'mic');
+        status.textContent = clipUrl ? 'Nghe lại, rồi so với bản mẫu.' : 'Chưa ghi được gì. Hãy thử lại.';
+        label('Ghi âm lại', 'mic');
       });
       mediaRecorder.start();
       started = Date.now();
       haptic(15);
       button.classList.add('is-recording');
-      label('Stop', 'stop');
+      label('Dừng', 'stop');
       tick();
       timer = setInterval(tick, 500);
       limit = setTimeout(stop, MAX_RECORDING_MS);
     } catch (error) {
       stopTracks();
       status.textContent = error?.name === 'NotAllowedError'
-        ? 'Microphone access was refused. Allow it in your browser settings to record yourself.'
-        : `Recording could not start. ${describeError(error)}`;
+        ? 'Quyền dùng micro bị từ chối. Hãy cho phép trong cài đặt trình duyệt để ghi âm.'
+        : `Không bắt đầu ghi âm được. ${describeError(error)}`;
     } finally {
       button.disabled = false;
     }
@@ -259,14 +259,14 @@ function writingTask(task, index) {
   const id = `task-${task.id}`;
   const area = el('textarea', {
     className: 'textarea task__answer',
-    attrs: { id, rows: 6, maxlength: 8000, placeholder: 'Write your answer here', spellcheck: 'true', autocapitalize: 'sentences' },
+    attrs: { id, rows: 6, maxlength: 8000, placeholder: 'Viết câu trả lời của bạn ở đây', spellcheck: 'true', autocapitalize: 'sentences' },
   });
   area.value = store.get(key) ?? '';
   const count = el('span', { className: 'task__count', attrs: { 'aria-live': 'polite' } });
   const saved = el('span', { className: 'task__saved' });
   const paint = () => {
     const n = words(area.value);
-    count.textContent = `${n} word${n === 1 ? '' : 's'}`;
+    count.textContent = `${n} từ`;
   };
   let saveTimer = null;
   area.addEventListener('input', () => {
@@ -274,21 +274,21 @@ function writingTask(task, index) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       store.set(key, area.value);
-      saved.textContent = area.value.trim() ? 'Draft saved on this device' : '';
+      saved.textContent = area.value.trim() ? 'Đã lưu bản nháp trên thiết bị này' : '';
     }, 400);
   });
   paint();
-  if (area.value.trim()) saved.textContent = 'Draft saved on this device';
+  if (area.value.trim()) saved.textContent = 'Đã lưu bản nháp trên thiết bị này';
 
   return el('article', {
     className: 'card task stack',
     children: [
       taskHead(task, index),
       prompt(task),
-      el('label', { className: 'visually-hidden', text: 'Your answer', attrs: { for: id } }),
+      el('label', { className: 'visually-hidden', text: 'Câu trả lời của bạn', attrs: { for: id } }),
       area,
       el('div', { className: 'task__meta', children: [count, saved] }),
-      modelAnswer(task, 'Compare with a model answer'),
+      modelAnswer(task, 'So với đáp án mẫu'),
       selfRating(task),
     ],
   });

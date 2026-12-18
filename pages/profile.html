@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f8f8f5">
-  <title>Profile · ORBITA</title>
+  <title>Hồ sơ · ORBITA</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/brand/icon-32.png" sizes="32x32" type="image/png">
@@ -70,7 +70,7 @@
 <body data-page="profile" data-auth="pending">
   <div class="app-shell">
     <header class="app-header app-header--large">
-      <p class="app-header__title">Profile</p>
+      <p class="app-header__title">Hồ sơ</p>
     </header>
 
     <main class="app-main" id="profile" data-enter>
@@ -79,86 +79,86 @@
           <p class="profile-avatar" id="profile-initials"></p>
         </div>
         <div class="profile-head__text">
-          <h1 class="profile-head__name" id="profile-name">Your account</h1>
+          <h1 class="profile-head__name" id="profile-name">Tài khoản của bạn</h1>
           <p class="text-muted text-sm" id="profile-email"></p>
           <p class="profile-head__xp" id="profile-xp" hidden></p>
         </div>
       </div>
 
       <section class="section" aria-labelledby="details-title">
-        <h2 class="section__title section__title--spaced" id="details-title">Your details</h2>
+        <h2 class="section__title section__title--spaced" id="details-title">Thông tin của bạn</h2>
         <form class="card stack" id="profile-form" novalidate>
           <p class="alert" id="profile-message" role="alert" hidden></p>
           <div class="field">
-            <label class="field__label" for="fullName">Name</label>
+            <label class="field__label" for="fullName">Tên</label>
             <input class="input" id="fullName" name="fullName" type="text"
                    autocomplete="name" autocapitalize="words" required>
           </div>
           <div class="field">
             <label class="field__label" for="email">Email</label>
             <input class="input" id="email" type="email" disabled aria-describedby="email-hint">
-            <p class="field__hint" id="email-hint">Your sign-in address. Ask an administrator to change it.</p>
+            <p class="field__hint" id="email-hint">Địa chỉ dùng để đăng nhập. Hãy nhờ quản trị viên nếu cần đổi.</p>
           </div>
-          <button class="btn btn--primary" id="profile-save" type="submit">Save changes</button>
+          <button class="btn btn--primary" id="profile-save" type="submit">Lưu thay đổi</button>
         </form>
       </section>
 
       <section class="section" aria-labelledby="prefs-title">
-        <h2 class="section__title section__title--spaced" id="prefs-title">Preferences</h2>
+        <h2 class="section__title section__title--spaced" id="prefs-title">Tùy chọn</h2>
         <div class="card stack stack--loose">
           <fieldset class="field" id="goal-field" hidden>
-            <legend class="field__label">Daily goal</legend>
+            <legend class="field__label">Mục tiêu hằng ngày</legend>
             <div class="segmented segmented--four" id="goal-options"></div>
-            <p class="field__hint" id="goal-hint">XP to earn each day. A lesson is worth 20 XP, a flashcard 1 or 2.</p>
+            <p class="field__hint" id="goal-hint">Số XP cần đạt mỗi ngày. Một bài học được 20 XP, một thẻ ghi nhớ được 1 hoặc 2 XP.</p>
           </fieldset>
 
           <fieldset class="field">
-            <legend class="field__label">Appearance</legend>
+            <legend class="field__label">Giao diện</legend>
             <div class="segmented" id="theme-options">
-              <label class="segmented__option"><input type="radio" name="theme" value="system"><span>System</span></label>
-              <label class="segmented__option"><input type="radio" name="theme" value="light"><span>Light</span></label>
-              <label class="segmented__option"><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+              <label class="segmented__option"><input type="radio" name="theme" value="system"><span>Theo máy</span></label>
+              <label class="segmented__option"><input type="radio" name="theme" value="light"><span>Sáng</span></label>
+              <label class="segmented__option"><input type="radio" name="theme" value="dark"><span>Tối</span></label>
             </div>
-            <p class="field__hint">System follows your phone's light or dark setting.</p>
+            <p class="field__hint">«Theo máy» dùng chế độ sáng hoặc tối của điện thoại bạn.</p>
           </fieldset>
 
           <div class="field">
-            <label class="field__label" for="new-cards">New flashcards per day</label>
+            <label class="field__label" for="new-cards">Thẻ mới mỗi ngày</label>
             <select class="select" id="new-cards" aria-describedby="new-cards-hint"></select>
-            <p class="field__hint" id="new-cards-hint">How many unseen words to introduce each day. Reviews are never limited.</p>
+            <p class="field__hint" id="new-cards-hint">Số từ chưa học được giới thiệu mỗi ngày. Thẻ cần ôn thì không bị giới hạn.</p>
           </div>
-          <p class="text-subtle text-sm">Appearance and new cards are saved on this device; your daily goal is saved to your account.</p>
+          <p class="text-subtle text-sm">Giao diện và số thẻ mới được lưu trên thiết bị này; mục tiêu hằng ngày được lưu vào tài khoản của bạn.</p>
         </div>
       </section>
 
       <section class="section" id="install" aria-labelledby="install-title" hidden>
-        <h2 class="section__title section__title--spaced" id="install-title">Get the app</h2>
+        <h2 class="section__title section__title--spaced" id="install-title">Cài ứng dụng</h2>
         <div class="card install-card">
           <img class="install-card__icon" src="/assets/brand/icon-192.png" alt="" width="48" height="48">
           <div class="install-card__body">
-            <p class="install-card__title">ORBITA on your home screen</p>
-            <p class="install-card__text" id="install-text">Opens full screen with one tap, like any other app on your phone.</p>
-            <button class="btn btn--primary btn--sm" id="install-button" type="button" hidden>Install ORBITA</button>
+            <p class="install-card__title">ORBITA trên màn hình chính</p>
+            <p class="install-card__text" id="install-text">Mở toàn màn hình chỉ với một chạm, như mọi ứng dụng khác trên điện thoại.</p>
+            <button class="btn btn--primary btn--sm" id="install-button" type="button" hidden>Cài ORBITA</button>
             <ol class="install-card__steps" id="install-steps" hidden>
-              <li>In Safari, tap <strong>Share</strong>.</li>
-              <li>Choose <strong>Add to Home Screen</strong>.</li>
+              <li>Trong Safari, chạm <strong>Chia sẻ</strong>.</li>
+              <li>Chọn <strong>Thêm vào Màn hình chính</strong>.</li>
             </ol>
           </div>
         </div>
       </section>
 
       <section class="section" aria-labelledby="account-title">
-        <h2 class="section__title section__title--spaced" id="account-title">Account</h2>
+        <h2 class="section__title section__title--spaced" id="account-title">Tài khoản</h2>
         <div class="list">
           <a class="row row--interactive" id="profile-admin-link" href="admin.html" hidden>
             <span class="row__body">
-              <span class="row__title">Administration</span>
-              <span class="row__sub">Manage content and students</span>
+              <span class="row__title">Quản trị</span>
+              <span class="row__sub">Quản lý nội dung và học viên</span>
             </span>
             <span class="row__chevron" aria-hidden="true">›</span>
           </a>
           <button class="row row--interactive row--danger" id="sign-out" type="button">
-            <span class="row__body"><span class="row__title">Sign out</span></span>
+            <span class="row__body"><span class="row__title">Đăng xuất</span></span>
           </button>
         </div>
       </section>

@@ -45,12 +45,12 @@ export function registerServiceWorker() {
 function offerUpdate(worker) {
   if (document.querySelector('.update-banner')) return;
 
-  const reload = el('button', { className: 'btn btn--primary btn--sm', text: 'Reload', attrs: { type: 'button' } });
-  const later = el('button', { className: 'btn btn--quiet btn--sm', text: 'Later', attrs: { type: 'button' } });
+  const reload = el('button', { className: 'btn btn--primary btn--sm', text: 'Tải lại', attrs: { type: 'button' } });
+  const later = el('button', { className: 'btn btn--quiet btn--sm', text: 'Để sau', attrs: { type: 'button' } });
   const banner = el('div', {
     className: 'update-banner',
     attrs: { role: 'status' },
-    children: [el('p', { className: 'update-banner__text', text: 'A new version of ORBITA is ready.' }), later, reload],
+    children: [el('p', { className: 'update-banner__text', text: 'Đã có phiên bản ORBITA mới.' }), later, reload],
   });
 
   reload.addEventListener('click', () => {

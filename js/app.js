@@ -27,7 +27,7 @@ import { qs, el } from './utils.js';
 function initNetworkBanner() {
   const banner = el('div', {
     className: 'net-banner',
-    text: 'You are offline. Changes cannot be saved right now.',
+    text: 'Bạn đang ngoại tuyến. Hiện chưa thể lưu thay đổi.',
     attrs: { role: 'status', hidden: true },
   });
   document.body.prepend(banner);

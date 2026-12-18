@@ -63,10 +63,10 @@ export async function setDailyGoal(userId, goal) {
 }
 
 export const GOAL_OPTIONS = [
-  { xp: 10, label: 'Casual' },
-  { xp: 20, label: 'Regular' },
-  { xp: 30, label: 'Serious' },
-  { xp: 50, label: 'Intense' },
+  { xp: 10, label: 'Nhẹ nhàng' },
+  { xp: 20, label: 'Đều đặn' },
+  { xp: 30, label: 'Nghiêm túc' },
+  { xp: 50, label: 'Chuyên sâu' },
 ];
 
 /* --- Orbit levels -----------------------------------------------------------
@@ -87,10 +87,10 @@ export function orbitFor(totalXp) {
  * Targets and XP come from the server (daily_missions()); this is only the
  * wording and where each one is done. */
 const MISSION_COPY = {
-  lesson: { title: () => 'Complete a lesson or an exercise', icon: 'learning', href: ROUTES.myLearning },
-  cards: { title: (t) => `Practise ${t} flashcards`, icon: 'cards', href: ROUTES.vocabulary },
-  new_words: { title: (t) => `Learn ${t} new words`, icon: 'star', href: ROUTES.vocabulary },
-  minutes: { title: (t) => `Study for ${t} minutes`, icon: 'clock', href: ROUTES.myLearning },
+  lesson: { title: () => 'Hoàn thành một bài học hoặc bài tập', icon: 'learning', href: ROUTES.myLearning },
+  cards: { title: (t) => `Ôn ${t} thẻ ghi nhớ`, icon: 'cards', href: ROUTES.vocabulary },
+  new_words: { title: (t) => `Học ${t} từ mới`, icon: 'star', href: ROUTES.vocabulary },
+  minutes: { title: (t) => `Học ${t} phút`, icon: 'clock', href: ROUTES.myLearning },
 };
 
 export function missionCopy(mission) {
@@ -103,18 +103,18 @@ export function missionCopy(mission) {
 /* --- Badges ---------------------------------------------------------------- */
 
 export const BADGES = [
-  { key: 'first-lesson', name: 'First steps', text: 'Complete your first lesson', icon: 'check', stat: 'lessons_completed', target: 1 },
-  { key: 'lessons-10', name: 'Bookworm', text: 'Complete 10 lessons', icon: 'learning', stat: 'lessons_completed', target: 10 },
-  { key: 'lessons-50', name: 'Scholar', text: 'Complete 50 lessons', icon: 'learning', stat: 'lessons_completed', target: 50 },
-  { key: 'words-50', name: 'Word collector', text: 'Learn 50 words', icon: 'cards', stat: 'cards_learned', target: 50 },
-  { key: 'words-250', name: 'Lexicon', text: 'Learn 250 words', icon: 'cards', stat: 'cards_learned', target: 250 },
-  { key: 'pass-1', name: 'Sharp mind', text: 'Pass an exercise or a test', icon: 'target', stat: 'exercises_passed', target: 1 },
-  { key: 'perfect', name: 'Flawless', text: 'Score 100% on an exercise', icon: 'star', stat: 'perfect_scores', target: 1 },
-  { key: 'streak-7', name: 'On a roll', text: 'Keep a 7-day streak', icon: 'comet', stat: 'best_streak', target: 7 },
-  { key: 'streak-30', name: 'Unstoppable', text: 'Keep a 30-day streak', icon: 'comet', stat: 'best_streak', target: 30 },
-  { key: 'goal-7', name: 'Goal getter', text: 'Reach your daily goal on 7 days', icon: 'target', stat: 'goal_days', target: 7 },
-  { key: 'hours-10', name: 'Dedicated', text: 'Study for 10 hours', icon: 'clock', stat: 'minutes_total', target: 600 },
-  { key: 'orbit-5', name: 'High orbit', text: 'Reach Orbit 5', icon: 'trophy', stat: 'orbit', target: 5 },
+  { key: 'first-lesson', name: 'Bước đầu tiên', text: 'Hoàn thành bài học đầu tiên', icon: 'check', stat: 'lessons_completed', target: 1 },
+  { key: 'lessons-10', name: 'Mọt sách', text: 'Hoàn thành 10 bài học', icon: 'learning', stat: 'lessons_completed', target: 10 },
+  { key: 'lessons-50', name: 'Học giả', text: 'Hoàn thành 50 bài học', icon: 'learning', stat: 'lessons_completed', target: 50 },
+  { key: 'words-50', name: 'Người sưu tầm từ', text: 'Học 50 từ', icon: 'cards', stat: 'cards_learned', target: 50 },
+  { key: 'words-250', name: 'Kho từ vựng', text: 'Học 250 từ', icon: 'cards', stat: 'cards_learned', target: 250 },
+  { key: 'pass-1', name: 'Trí óc sắc bén', text: 'Vượt qua một bài tập hoặc bài kiểm tra', icon: 'target', stat: 'exercises_passed', target: 1 },
+  { key: 'perfect', name: 'Hoàn hảo', text: 'Đạt 100% ở một bài tập', icon: 'star', stat: 'perfect_scores', target: 1 },
+  { key: 'streak-7', name: 'Đà chiến thắng', text: 'Giữ chuỗi 7 ngày', icon: 'comet', stat: 'best_streak', target: 7 },
+  { key: 'streak-30', name: 'Không thể cản', text: 'Giữ chuỗi 30 ngày', icon: 'comet', stat: 'best_streak', target: 30 },
+  { key: 'goal-7', name: 'Đạt mục tiêu', text: 'Đạt mục tiêu hằng ngày trong 7 ngày', icon: 'target', stat: 'goal_days', target: 7 },
+  { key: 'hours-10', name: 'Tận tâm', text: 'Học đủ 10 giờ', icon: 'clock', stat: 'minutes_total', target: 600 },
+  { key: 'orbit-5', name: 'Quỹ đạo cao', text: 'Đạt Orbit 5', icon: 'trophy', stat: 'orbit', target: 5 },
 ];
 
 export function badges(stats) {
@@ -188,16 +188,16 @@ export async function showRewards(events, { xpToast = true } = {}) {
       xp = event.amount;
       if (xpToast) toast(`+${event.amount} XP`, { tone: 'xp' });
     } else if (event.type === 'mission' && event.mission) {
-      toast(`Mission complete · +${event.mission.xp} XP`, { tone: 'success' });
+      toast(`Hoàn thành nhiệm vụ · +${event.mission.xp} XP`, { tone: 'success' });
     } else if (event.type === 'streak') {
-      if (STREAK_MILESTONES.has(event.days)) big.push({ icon: 'comet', tone: 'streak', title: `${event.days}-day streak`, text: 'You have learned every day. Keep the orbit going.' });
-      else toast(`${event.days}-day streak`, { tone: 'streak' });
+      if (STREAK_MILESTONES.has(event.days)) big.push({ icon: 'comet', tone: 'streak', title: `Chuỗi ${event.days} ngày`, text: 'Bạn đã học mỗi ngày. Hãy giữ vững quỹ đạo.' });
+      else toast(`Chuỗi ${event.days} ngày`, { tone: 'streak' });
     } else if (event.type === 'goal') {
-      big.push({ icon: 'target', tone: 'accent', title: 'Daily goal reached', text: `${event.goal} XP today. Anything more is a bonus.` });
+      big.push({ icon: 'target', tone: 'accent', title: 'Đã đạt mục tiêu hằng ngày', text: `${event.goal} XP hôm nay. Phần thêm là điểm cộng.` });
     } else if (event.type === 'badge' && event.badge) {
-      big.push({ icon: event.badge.icon, tone: 'xp', title: `Badge: ${event.badge.name}`, text: event.badge.text });
+      big.push({ icon: event.badge.icon, tone: 'xp', title: `Huy hiệu: ${event.badge.name}`, text: event.badge.text });
     } else if (event.type === 'orbit') {
-      big.push({ icon: 'trophy', tone: 'xp', title: `Orbit ${event.level}`, text: 'You moved up to a higher orbit.' });
+      big.push({ icon: 'trophy', tone: 'xp', title: `Orbit ${event.level}`, text: 'Bạn đã lên một quỹ đạo cao hơn.' });
     }
   }
   if (big.length) {
@@ -229,7 +229,7 @@ export function celebrate(items) {
     const id = `celebration-${++celebrationCount}`;
     const [first, ...rest] = items;
     const opener = document.activeElement;
-    const done = el('button', { className: 'btn btn--primary btn--block', text: 'Continue', attrs: { type: 'button' } });
+    const done = el('button', { className: 'btn btn--primary btn--block', text: 'Tiếp tục', attrs: { type: 'button' } });
 
     const burst = el('div', { className: 'burst', attrs: { 'aria-hidden': 'true' } });
     for (let i = 0; i < 12; i += 1) {
@@ -399,18 +399,18 @@ export function cometIcon(lit, className = '') {
   return svg;
 }
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAY_LETTERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const DAY_NAMES = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
 
 /* This week, Monday to Sunday: learned days filled, today ringed. */
 export function weekStrip(week, today, goal) {
   return el('ol', {
     className: 'week plain-list',
-    attrs: { role: 'list', 'aria-label': 'This week' },
+    attrs: { role: 'list', 'aria-label': 'Tuần này' },
     children: (week ?? []).map((day, i) => {
       const xp = Number(day.xp) || 0;
       const state = day.date === today ? 'today' : day.date > today ? 'future' : 'past';
-      const label = `${DAY_NAMES[i]}${state === 'today' ? ' (today)' : ''}: ${state === 'future' ? 'to come' : xp ? `${xp} XP${xp >= goal ? ', goal reached' : ''}` : 'no activity'}`;
+      const label = `${DAY_NAMES[i]}${state === 'today' ? ' (hôm nay)' : ''}: ${state === 'future' ? 'sắp tới' : xp ? `${xp} XP${xp >= goal ? ', đã đạt mục tiêu' : ''}` : 'chưa học'}`;
       return el('li', {
         className: `week__day week__day--${state}${xp > 0 ? ' is-active' : ''}${xp >= goal ? ' is-goal' : ''}`,
         attrs: { 'aria-label': label },
@@ -446,7 +446,7 @@ export function missionRow(mission) {
             attrs: { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': mission.target, 'aria-valuenow': value, 'aria-label': copy.title },
             children: [fill],
           }),
-          el('span', { className: 'mission__count', text: mission.done ? 'Done' : `${value} / ${mission.target}` }),
+          el('span', { className: 'mission__count', text: mission.done ? 'Xong' : `${value} / ${mission.target}` }),
         ],
       }),
       xpChip(mission.xp, { done: mission.done }),
@@ -464,7 +464,7 @@ export function badgeTile(badge) {
         className: 'badge-tile__text',
         text: badge.earned ? badge.text : `${badge.value} / ${badge.target} · ${badge.text}`,
       }),
-      el('span', { className: 'visually-hidden', text: badge.earned ? 'Earned' : 'Not earned yet' }),
+      el('span', { className: 'visually-hidden', text: badge.earned ? 'Đã đạt' : 'Chưa đạt' }),
     ],
   });
 }
@@ -488,7 +488,7 @@ export function streakChip(stats) {
     className: `streak-chip${stats.active_today ? ' streak-chip--lit' : ''}`,
     attrs: {
       href: `${ROUTES.myLearning}#progress`,
-      'aria-label': `${stats.streak}-day streak${stats.active_today ? ', learned today' : ', not yet today'}`,
+      'aria-label': `Chuỗi ${stats.streak} ngày${stats.active_today ? ', hôm nay đã học' : ', hôm nay chưa học'}`,
     },
     children: [cometIcon(stats.active_today, 'streak-chip__icon'), el('span', { text: String(stats.streak) })],
   });

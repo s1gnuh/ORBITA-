@@ -99,13 +99,13 @@ const MIN_PASSWORD = 8;
 
 function checkEmail(input) {
   const value = input.value.trim();
-  if (!value) return validateField(input, 'Enter your email address.');
-  if (!EMAIL_PATTERN.test(value)) return validateField(input, 'That does not look like an email address.');
+  if (!value) return validateField(input, 'Hãy nhập địa chỉ email.');
+  if (!EMAIL_PATTERN.test(value)) return validateField(input, 'Địa chỉ email không hợp lệ.');
   return validateField(input, null);
 }
 
 function checkNewPassword(input) {
-  if (input.value.length < MIN_PASSWORD) return validateField(input, `Use at least ${MIN_PASSWORD} characters.`);
+  if (input.value.length < MIN_PASSWORD) return validateField(input, `Dùng ít nhất ${MIN_PASSWORD} ký tự.`);
   return validateField(input, null);
 }
 
@@ -129,9 +129,9 @@ export function initLoginForm() {
 
   const reason = new URLSearchParams(window.location.search).get('reason');
   if (reason === 'suspended') {
-    setMessage(message, 'This account has been suspended. Contact your administrator.');
+    setMessage(message, 'Tài khoản này đã bị tạm khóa. Hãy liên hệ quản trị viên.');
   } else if (reason === 'password-updated') {
-    setMessage(message, 'Password updated. Sign in with your new password.', 'success');
+    setMessage(message, 'Đã cập nhật mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', 'success');
   }
 
   form.addEventListener('submit', async (event) => {
@@ -139,13 +139,13 @@ export function initLoginForm() {
     setMessage(message, '');
 
     const emailOk = checkEmail(form.email);
-    const passwordOk = validateField(form.password, form.password.value ? null : 'Enter your password.');
+    const passwordOk = validateField(form.password, form.password.value ? null : 'Hãy nhập mật khẩu.');
     if (!emailOk || !passwordOk) {
       focusFirstInvalid(form);
       return;
     }
 
-    setBusy(submit, true, 'Signing in…');
+    setBusy(submit, true, 'Đang đăng nhập…');
     const { error } = await supabase.auth.signInWithPassword({
       email: form.email.value.trim(),
       password: form.password.value,
@@ -153,7 +153,7 @@ export function initLoginForm() {
 
     if (error) {
       setBusy(submit, false);
-      setMessage(message, error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : describeError(error));
+      setMessage(message, error.message === 'Invalid login credentials' ? 'Email hoặc mật khẩu không đúng.' : describeError(error));
       return;
     }
 
@@ -174,7 +174,7 @@ export function initRegisterForm() {
     setMessage(message, '');
 
     const fullName = form.fullName.value.trim();
-    const nameOk = validateField(form.fullName, fullName.length < 2 ? 'Enter your name.' : null);
+    const nameOk = validateField(form.fullName, fullName.length < 2 ? 'Hãy nhập tên của bạn.' : null);
     const emailOk = checkEmail(form.email);
     const passwordOk = checkNewPassword(form.password);
     if (!nameOk || !emailOk || !passwordOk) {
@@ -182,7 +182,7 @@ export function initRegisterForm() {
       return;
     }
 
-    setBusy(submit, true, 'Creating account…');
+    setBusy(submit, true, 'Đang tạo tài khoản…');
     const { data, error } = await supabase.auth.signUp({
       email: form.email.value.trim(),
       password: form.password.value,
@@ -201,7 +201,7 @@ export function initRegisterForm() {
       form.reset();
       setMessage(
         message,
-        'Account created. Check your email for the confirmation link, then sign in.',
+        'Đã tạo tài khoản. Hãy mở email để xác nhận, rồi đăng nhập.',
         'success',
       );
       return;
@@ -229,7 +229,7 @@ export function initForgotForm() {
       return;
     }
 
-    setBusy(submit, true, 'Sending…');
+    setBusy(submit, true, 'Đang gửi…');
     const { error } = await supabase.auth.resetPasswordForEmail(form.email.value.trim(), {
       redirectTo: new URL(ROUTES.resetPassword, window.location.origin).href,
     });
@@ -242,7 +242,7 @@ export function initForgotForm() {
     form.hidden = true;
     setMessage(
       message,
-      'If that address has an ORBITA account, a link to choose a new password is on its way. It works once and expires within the hour.',
+      'Nếu địa chỉ này có tài khoản ORBITA, liên kết chọn mật khẩu mới đang được gửi đến. Liên kết chỉ dùng được một lần và hết hạn trong vòng một giờ.',
       'success',
     );
   });
@@ -270,13 +270,13 @@ export async function initResetForm() {
     event.preventDefault();
     setMessage(message, '');
     const passwordOk = checkNewPassword(form.password);
-    const matchOk = validateField(form.confirm, form.confirm.value === form.password.value ? null : 'The two passwords do not match.');
+    const matchOk = validateField(form.confirm, form.confirm.value === form.password.value ? null : 'Hai mật khẩu không khớp.');
     if (!passwordOk || !matchOk) {
       focusFirstInvalid(form);
       return;
     }
 
-    setBusy(submit, true, 'Saving…');
+    setBusy(submit, true, 'Đang lưu…');
     const { error } = await supabase.auth.updateUser({ password: form.password.value });
     if (error) {
       setBusy(submit, false);

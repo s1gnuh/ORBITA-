@@ -48,20 +48,20 @@ const ICONS = {
 };
 
 const STUDENT_NAV = [
-  { key: 'home', label: 'Home', href: ROUTES.home, icon: 'home' },
-  { key: 'explore', label: 'Explore', href: ROUTES.explore, icon: 'explore' },
-  { key: 'my-learning', label: 'My Learning', href: ROUTES.myLearning, icon: 'learning' },
-  { key: 'profile', label: 'Profile', href: ROUTES.profile, icon: 'profile' },
+  { key: 'home', label: 'Trang chủ', href: ROUTES.home, icon: 'home' },
+  { key: 'explore', label: 'Khám phá', href: ROUTES.explore, icon: 'explore' },
+  { key: 'my-learning', label: 'Học tập', href: ROUTES.myLearning, icon: 'learning' },
+  { key: 'profile', label: 'Hồ sơ', href: ROUTES.profile, icon: 'profile' },
 ];
 
 /* Administration is a separate interface with its own navigation. Leaving it
  * is a header action, which keeps this bar to four sections like the
  * student one. */
 const ADMIN_NAV = [
-  { key: 'admin-overview', label: 'Overview', href: '#overview', icon: 'overview' },
-  { key: 'admin-courses', label: 'Chapters', href: '#courses', icon: 'courses' },
-  { key: 'admin-levels', label: 'Levels', href: '#levels', icon: 'levels' },
-  { key: 'admin-students', label: 'Students', href: '#students', icon: 'students' },
+  { key: 'admin-overview', label: 'Tổng quan', href: '#overview', icon: 'overview' },
+  { key: 'admin-courses', label: 'Chương', href: '#courses', icon: 'courses' },
+  { key: 'admin-levels', label: 'Cấp độ', href: '#levels', icon: 'levels' },
+  { key: 'admin-students', label: 'Học viên', href: '#students', icon: 'students' },
 ];
 
 /* Line icon from the set above, drawn with currentColor. */
@@ -111,7 +111,7 @@ export function renderNav({ variant = 'student' } = {}) {
   const items = variant === 'admin' ? ADMIN_NAV : STUDENT_NAV;
   const activeKey = document.body.dataset.nav || document.body.dataset.page;
 
-  host.setAttribute('aria-label', variant === 'admin' ? 'Administration' : 'Sections');
+  host.setAttribute('aria-label', variant === 'admin' ? 'Quản trị' : 'Các mục');
   for (const item of items) {
     host.append(navItem(item, activeKey));
   }

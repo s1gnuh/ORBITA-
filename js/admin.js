@@ -115,7 +115,7 @@ const refreshView = () => route({ refresh: true });
 /* --- Overview ----------------------------------------------------------- */
 
 async function viewOverview(ctx) {
-  setTitle('Overview');
+  setTitle('Tổng quan');
 
   const count = (table, filter = (query) => query) =>
     filter(supabase.from(table).select('id', { count: 'exact', head: true }));
@@ -140,12 +140,12 @@ async function viewOverview(ctx) {
   const feed = el('div', { className: 'stack stack--tight' });
   if (!activity.data.length) {
     emptyState(feed, {
-      title: 'No learning activity yet',
-      text: 'Lessons students open and complete will appear here.',
+      title: 'Chưa có hoạt động học tập',
+      text: 'Các bài học học viên mở và hoàn thành sẽ hiện ở đây.',
     });
   } else {
     for (const row of activity.data) {
-      const who = row.profiles?.full_name || row.profiles?.email || 'A student';
+      const who = row.profiles?.full_name || row.profiles?.email || 'Một học viên';
       feed.append(
         el('a', {
           className: 'row row--interactive',
@@ -154,13 +154,13 @@ async function viewOverview(ctx) {
             el('div', {
               className: 'row__body',
               children: [
-                el('p', { className: 'row__title', text: row.lessons?.title ?? 'Lesson' }),
+                el('p', { className: 'row__title', text: row.lessons?.title ?? 'Bài học' }),
                 el('p', { className: 'row__sub', text: `${who} · ${formatDate(row.last_viewed_at)}` }),
               ],
             }),
             el('span', {
               className: `badge${row.status === 'completed' ? ' badge--success' : ''}`,
-              text: row.status === 'completed' ? 'Completed' : 'Viewed',
+              text: row.status === 'completed' ? 'Đã hoàn thành' : 'Đã xem',
             }),
           ],
         }),
@@ -170,24 +170,24 @@ async function viewOverview(ctx) {
 
   paint(
     ctx,
-    intro('Overview', 'Content and accounts'),
+    intro('Tổng quan', 'Nội dung và tài khoản'),
     el('div', {
       className: 'stat-row stat-row--four section',
       children: [
-        stat(String(students.count ?? 0), 'Students'),
-        stat(String(courses.count ?? 0), 'Courses', `${published.count ?? 0} published`),
-        stat(String(lessons.count ?? 0), 'Lessons'),
-        stat(String(attempts.count ?? 0), 'Attempts', 'submitted'),
+        stat(String(students.count ?? 0), 'Học viên'),
+        stat(String(courses.count ?? 0), 'Chương', `${published.count ?? 0} đã xuất bản`),
+        stat(String(lessons.count ?? 0), 'Bài học'),
+        stat(String(attempts.count ?? 0), 'Lượt làm bài', 'đã nộp'),
       ],
     }),
-    el('section', { className: 'section', children: [sectionHead('Recent activity'), feed] }),
+    el('section', { className: 'section', children: [sectionHead('Hoạt động gần đây'), feed] }),
   );
 }
 
 /* --- Courses list ------------------------------------------------------- */
 
 async function viewCourses(ctx) {
-  setTitle('Chapters');
+  setTitle('Chương');
 
   const { data, error } = await supabase
     .from('courses')
@@ -203,14 +203,14 @@ async function viewCourses(ctx) {
   const list = el('div', { className: data.length ? 'list' : 'stack' });
   if (!data.length) {
     emptyState(list, {
-      title: 'No chapters yet',
-      text: 'Create the first chapter of a level, then add topics and lessons to it.',
-      action: { label: 'New chapter', href: '#course/new' },
+      title: 'Chưa có chương nào',
+      text: 'Hãy tạo chương đầu tiên của một cấp độ, rồi thêm chủ đề và bài học vào đó.',
+      action: { label: 'Chương mới', href: '#course/new' },
     });
   } else {
     for (const course of data) {
       const modules = course.course_modules?.[0]?.count ?? 0;
-      const meta = [`Chapter ${course.sort_order + 1}`, `${modules} topic${modules === 1 ? '' : 's'}`, formatDuration(course.estimated_minutes)]
+      const meta = [`Chương ${course.sort_order + 1}`, `${modules} chủ đề`, formatDuration(course.estimated_minutes)]
         .filter(Boolean)
         .join(' · ');
       list.append(
@@ -228,7 +228,7 @@ async function viewCourses(ctx) {
             }),
             el('span', {
               className: `badge${course.is_published ? ' badge--success' : ''}`,
-              text: course.is_published ? 'Published' : 'Draft',
+              text: course.is_published ? 'Đã xuất bản' : 'Bản nháp',
             }),
           ],
         }),
@@ -241,11 +241,11 @@ async function viewCourses(ctx) {
     el('div', {
       className: 'toolbar',
       children: [
-        intro('Content', 'Chapters', 'Each level is a path of chapters; each chapter holds topics, and each topic its lessons. Drafts are visible only here.'),
-        el('a', { className: 'btn btn--primary', text: 'New chapter', attrs: { href: '#course/new' } }),
+        intro('Nội dung', 'Chương', 'Mỗi cấp độ là một lộ trình gồm các chương; mỗi chương có các chủ đề, mỗi chủ đề có các bài học. Bản nháp chỉ hiển thị ở đây.'),
+        el('a', { className: 'btn btn--primary', text: 'Chương mới', attrs: { href: '#course/new' } }),
       ],
     }),
-    data.length > 5 ? filterBox(list, { label: 'Search chapters', placeholder: 'Search by title or level' }) : null,
+    data.length > 5 ? filterBox(list, { label: 'Tìm chương', placeholder: 'Tìm theo tiêu đề hoặc cấp độ' }) : null,
     list,
   );
 }
@@ -269,22 +269,22 @@ async function viewCourse(ctx, id) {
   if (courseResult.error) throw courseResult.error;
 
   const course = courseResult.data;
-  setTitle(isNew ? 'New chapter' : course.title);
+  setTitle(isNew ? 'Chương mới' : course.title);
 
   if (!levelsResult.data.length) {
     paint(
       ctx,
-      backLink('#courses', 'All chapters'),
+      backLink('#courses', 'Tất cả các chương'),
       el('p', {
         className: 'alert alert--error',
-        text: 'No CEFR levels exist yet. Run sql/seed.sql in the Supabase SQL editor first.',
+        text: 'Chưa có cấp độ CEFR nào. Hãy chạy sql/seed.sql trong trình soạn SQL của Supabase trước.',
       }),
     );
     return;
   }
 
   if (isNew) {
-    paint(ctx, backLink('#courses', 'All chapters'), courseForm(null, levelsResult.data));
+    paint(ctx, backLink('#courses', 'Tất cả các chương'), courseForm(null, levelsResult.data));
     return;
   }
 
@@ -293,18 +293,18 @@ async function viewCourse(ctx, id) {
 
   paint(
     ctx,
-    backLink('#courses', 'All chapters'),
+    backLink('#courses', 'Tất cả các chương'),
     el('a', {
       className: 'btn btn--secondary btn--sm section-gap',
-      text: 'Preview as a student',
+      text: 'Xem như học viên',
       attrs: { href: `course.html?id=${course.id}`, target: '_blank', rel: 'noopener' },
     }),
     courseForm(course, levelsResult.data),
     coverSection(course),
     modulesSection(course, modules, curriculum),
     dangerZone(
-      'Delete chapter',
-      'This deletes the chapter with every topic, lesson, exercise and uploaded file in it, and every student result recorded against it. It cannot be undone.',
+      'Xóa chương',
+      'Thao tác này xóa chương cùng mọi chủ đề, bài học, bài tập và tệp tải lên trong đó, cùng mọi kết quả của học viên gắn với chương. Không thể hoàn tác.',
       () => deleteCourse(course, modules),
     ),
   );
@@ -315,7 +315,7 @@ function courseForm(course, levels) {
   const title = textInput('title', course?.title, { maxlength: 160 });
   const level = selectInput(
     'level',
-    [{ value: '', label: 'Choose a level' }, ...levels.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))],
+    [{ value: '', label: 'Chọn cấp độ' }, ...levels.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))],
     course?.level_id,
   );
   const description = textArea('description', course?.description, 4);
@@ -326,30 +326,30 @@ function courseForm(course, levels) {
   const position = textInput('position', course ? course.sort_order + 1 : 1, {
     type: 'number', min: 1, step: 1, inputmode: 'numeric',
   });
-  const published = checkbox('Published — part of the level’s path and the catalogue', course?.is_published);
-  const save = button(course ? 'Save chapter' : 'Create chapter', 'primary', { type: 'submit' });
+  const published = checkbox('Đã xuất bản — thuộc lộ trình của cấp độ và danh mục', course?.is_published);
+  const save = button(course ? 'Lưu chương' : 'Tạo chương', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'card stack section',
     attrs: { novalidate: true },
     children: [
-      el('h2', { className: 'section__title', text: course ? 'Details' : 'New chapter' }),
+      el('h2', { className: 'section__title', text: course ? 'Chi tiết' : 'Chương mới' }),
       message,
-      field('Title', title),
-      field('CEFR level', level),
-      field('Chapter number', position, 'Its place in the level’s path: chapter 1 opens first, then 2, and so on.'),
-      field('Description', description),
-      field('Learning objectives', objectives, 'One objective per line.'),
-      field('Estimated duration (minutes)', minutes),
+      field('Tiêu đề', title),
+      field('Cấp độ CEFR', level),
+      field('Số thứ tự chương', position, 'Vị trí trong lộ trình của cấp độ: chương 1 mở trước, rồi đến chương 2, v.v.'),
+      field('Mô tả', description),
+      field('Mục tiêu học tập', objectives, 'Mỗi dòng một mục tiêu.'),
+      field('Thời lượng dự kiến (phút)', minutes),
       published.node,
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
     const duration = minutes.value.trim() ? Number(minutes.value) : null;
     const place = Number(position.value);
-    if (!(Number.isInteger(place) && place > 0)) throw invalid('The chapter number must be a whole number from 1.');
+    if (!(Number.isInteger(place) && place > 0)) throw invalid('Số thứ tự chương phải là số nguyên từ 1 trở lên.');
     const payload = {
       sort_order: place - 1,
       title: title.value.trim(),
@@ -360,10 +360,10 @@ function courseForm(course, levels) {
       is_published: published.input.checked,
     };
 
-    if (!payload.title) throw invalid('Give the chapter a title.');
-    if (!payload.level_id) throw invalid('Choose a CEFR level.');
+    if (!payload.title) throw invalid('Hãy đặt tiêu đề cho chương.');
+    if (!payload.level_id) throw invalid('Hãy chọn cấp độ CEFR.');
     if (duration !== null && !(Number.isInteger(duration) && duration > 0)) {
-      throw invalid('Duration must be a whole number of minutes.');
+      throw invalid('Thời lượng phải là số phút nguyên.');
     }
 
     if (!course) {
@@ -380,7 +380,7 @@ function courseForm(course, levels) {
     const { error } = await supabase.from('courses').update(payload).eq('id', course.id);
     if (error) throw error;
     setTitle(payload.title);
-    return 'Saved.';
+    return 'Đã lưu.';
   });
 
   return form;
@@ -392,26 +392,26 @@ function coverSection(course) {
 
   const preview = el('img', { className: 'cover-preview', attrs: { alt: '', hidden: !current } });
   if (current) preview.src = coverUrl(current);
-  const empty = el('p', { className: 'cover-empty', text: 'No cover image yet.', attrs: { hidden: Boolean(current) } });
+  const empty = el('p', { className: 'cover-empty', text: 'Chưa có ảnh bìa.', attrs: { hidden: Boolean(current) } });
   const file = el('input', {
     className: 'file-input',
-    attrs: { type: 'file', accept: UPLOAD_LIMITS.cover.mime.join(','), 'aria-label': 'Cover image file' },
+    attrs: { type: 'file', accept: UPLOAD_LIMITS.cover.mime.join(','), 'aria-label': 'Tệp ảnh bìa' },
   });
-  const upload = button(current ? 'Replace cover' : 'Upload cover');
-  const remove = button('Remove cover', 'quiet', { hidden: !current });
+  const upload = button(current ? 'Thay ảnh bìa' : 'Tải ảnh bìa lên');
+  const remove = button('Gỡ ảnh bìa', 'quiet', { hidden: !current });
 
   const show = (path) => {
     current = path;
     preview.hidden = !path;
     empty.hidden = Boolean(path);
     remove.hidden = !path;
-    upload.textContent = path ? 'Replace cover' : 'Upload cover';
+    upload.textContent = path ? 'Thay ảnh bìa' : 'Tải ảnh bìa lên';
     upload.dataset.label = upload.textContent;
     if (path) preview.src = coverUrl(path);
     else preview.removeAttribute('src');
   };
 
-  onAction(upload, message, 'Uploading…', async () => {
+  onAction(upload, message, 'Đang tải lên…', async () => {
     const chosen = file.files[0];
     const problem = validateFile(chosen, UPLOAD_LIMITS.cover);
     if (problem) throw invalid(problem);
@@ -431,26 +431,26 @@ function coverSection(course) {
     await removeFiles(BUCKETS.covers, [current]);
     show(path);
     file.value = '';
-    setMessage(message, 'Cover updated.', 'success');
+    setMessage(message, 'Đã cập nhật ảnh bìa.', 'success');
   });
 
-  onAction(remove, message, 'Removing…', async () => {
-    if (!(await confirmDelete('Remove the cover image?', 'The course falls back to its level-coloured cover.', 'Remove'))) return;
+  onAction(remove, message, 'Đang gỡ…', async () => {
+    if (!(await confirmDelete('Gỡ ảnh bìa?', 'Chương sẽ dùng lại ảnh bìa theo màu của cấp độ.', 'Gỡ'))) return;
     const { error } = await supabase.from('courses').update({ cover_path: null }).eq('id', course.id);
     if (error) throw error;
     await removeFiles(BUCKETS.covers, [current]);
     show(null);
-    setMessage(message, 'Cover removed.', 'success');
+    setMessage(message, 'Đã gỡ ảnh bìa.', 'success');
   });
 
   return el('section', {
     className: 'card stack section',
     children: [
-      el('h2', { className: 'section__title', text: 'Cover image' }),
+      el('h2', { className: 'section__title', text: 'Ảnh bìa' }),
       message,
       preview,
       empty,
-      field('Image file', file, 'PNG, JPEG or WebP, up to 5 MB. Shown at 16:9.'),
+      field('Tệp ảnh', file, 'PNG, JPEG hoặc WebP, tối đa 5 MB. Hiển thị tỉ lệ 16:9.'),
       actions(upload, remove),
     ],
   });
@@ -480,13 +480,13 @@ function modulesSection(course, modules, curriculum) {
     list.append(
       el('p', {
         className: 'text-muted text-sm',
-        text: 'No topics yet. A chapter is organised into topics, and each topic holds lessons.',
+        text: 'Chưa có chủ đề nào. Một chương được chia thành các chủ đề, mỗi chủ đề gồm các bài học.',
       }),
     );
   }
   modules.forEach((module, index) => list.append(moduleCard(module, index, modules, message, curriculum)));
 
-  const add = inlineCreate('New topic title', 'Add topic', async (title) => {
+  const add = inlineCreate('Tiêu đề chủ đề mới', 'Thêm chủ đề', async (title) => {
     const { error } = await supabase
       .from('course_modules')
       .insert({ course_id: course.id, title, sort_order: modules.length });
@@ -496,12 +496,12 @@ function modulesSection(course, modules, curriculum) {
 
   return el('section', {
     className: 'section stack',
-    children: [sectionHead('Topics and lessons'), message, list, add],
+    children: [sectionHead('Chủ đề và bài học'), message, list, add],
   });
 }
 
 function moduleCard(module, index, modules, message, curriculum) {
-  const edit = smallButton('Edit');
+  const edit = smallButton('Sửa');
   const remove = deleteButton();
   const editor = moduleEditor(module, curriculum);
   collapsible(`module:${module.id}`, editor, edit);
@@ -509,10 +509,10 @@ function moduleCard(module, index, modules, message, curriculum) {
   onAction(remove, message, '…', async () => {
     const lessonCount = module.lessons.length;
     const ok = await confirmDelete(
-      `Delete “${module.title}”?`,
+      `Xóa “${module.title}”?`,
       lessonCount
-        ? `Its ${lessonCount} lesson${lessonCount === 1 ? '' : 's'}, their files, exercises and student results are deleted too. This cannot be undone.`
-        : 'The topic is empty.',
+        ? `${lessonCount} bài học của chủ đề, cùng tệp, bài tập và kết quả của học viên cũng bị xóa. Không thể hoàn tác.`
+        : 'Chủ đề này đang trống.',
     );
     if (!ok) return;
 
@@ -530,9 +530,9 @@ function moduleCard(module, index, modules, message, curriculum) {
 
   /* An empty topic can start from the suggested sequence: one draft lesson
    * per stage, titled by stage, with nothing in it. */
-  const sequence = curriculum && !module.lessons.length ? smallButton('Add the standard lesson sequence', 'secondary') : null;
+  const sequence = curriculum && !module.lessons.length ? smallButton('Thêm chuỗi bài học chuẩn', 'secondary') : null;
   if (sequence) {
-    onAction(sequence, message, 'Adding…', async () => {
+    onAction(sequence, message, 'Đang thêm…', async () => {
       const rows = SKILLS.map((skill, i) => ({ module_id: module.id, title: skill.long, skill: skill.key, sort_order: i, is_published: false }));
       const { error } = await supabase.from('lessons').insert(rows);
       if (error) throw error;
@@ -543,7 +543,7 @@ function moduleCard(module, index, modules, message, curriculum) {
     ? module.lessons.flatMap((l) => l.exercises ?? []).find((x) => x.id === module.assessment_exercise_id)
     : null;
 
-  const addLesson = inlineCreate('New lesson title', 'Add lesson', async (title) => {
+  const addLesson = inlineCreate('Tiêu đề bài học mới', 'Thêm bài học', async (title) => {
     /* New lessons start as drafts so a half-written lesson never reaches a
      * student in an already published course. */
     const { data, error } = await supabase
@@ -564,11 +564,11 @@ function moduleCard(module, index, modules, message, curriculum) {
           el('div', {
             className: 'module__heading',
             children: [
-              el('p', { className: 'module__eyebrow', text: `Topic ${index + 1}${module.subject ? ` · ${module.subject}` : ''}` }),
+              el('p', { className: 'module__eyebrow', text: `Chủ đề ${index + 1}${module.subject ? ` · ${module.subject}` : ''}` }),
               el('h3', { className: 'module__title', text: module.title }),
             ],
           }),
-          ...orderButtons('course_modules', modules, index, message, 'module'),
+          ...orderButtons('course_modules', modules, index, message, 'chủ đề'),
         ],
       }),
       module.description ? el('p', { className: 'text-muted text-sm', text: module.description }) : null,
@@ -576,15 +576,15 @@ function moduleCard(module, index, modules, message, curriculum) {
         ? el('p', {
             className: `text-sm ${assessment ? 'text-muted' : 'text-subtle'}`,
             text: assessment
-              ? `Final assessment: ${assessment.title}. Students pass it to open the next topic.`
-              : 'No final assessment: the next topic opens when every lesson here is completed.',
+              ? `Đánh giá cuối: ${assessment.title}. Học viên vượt qua bài này để mở chủ đề tiếp theo.`
+              : 'Không có đánh giá cuối: chủ đề tiếp theo mở khi mọi bài học ở đây đã hoàn thành.',
           })
         : null,
       actions(edit, remove),
       editor,
       module.lessons.length
         ? lessons
-        : el('p', { className: 'text-subtle text-sm', text: 'No lessons in this topic yet.' }),
+        : el('p', { className: 'text-subtle text-sm', text: 'Chủ đề này chưa có bài học nào.' }),
       sequence,
       addLesson,
     ],
@@ -594,40 +594,40 @@ function moduleCard(module, index, modules, message, curriculum) {
 function moduleEditor(module, curriculum) {
   const message = formMessage();
   const title = textInput('title', module.title, { maxlength: 160 });
-  const subject = curriculum ? textInput('subject', module.subject, { maxlength: 80, placeholder: 'Family, Food, Travel…' }) : null;
+  const subject = curriculum ? textInput('subject', module.subject, { maxlength: 80, placeholder: 'Gia đình, Ẩm thực, Du lịch…' }) : null;
   const description = textArea('description', module.description, 2);
   const exercises = curriculum ? module.lessons.flatMap((l) => (l.exercises ?? []).map((x) => ({ ...x, lesson: l.title }))) : [];
   const assessment = curriculum
     ? selectInput(
         'assessment',
         [
-          { value: '', label: 'None — open the next topic when every lesson is done' },
-          ...exercises.map((x) => ({ value: x.id, label: `${x.title} (${x.kind === 'test' ? 'test' : 'exercise'} in “${x.lesson}”)` })),
+          { value: '', label: 'Không có — mở chủ đề tiếp theo khi mọi bài học đã xong' },
+          ...exercises.map((x) => ({ value: x.id, label: `${x.title} (${x.kind === 'test' ? 'bài kiểm tra' : 'bài tập'} trong “${x.lesson}”)` })),
         ],
         module.assessment_exercise_id,
       )
     : null;
-  const save = smallButton('Save topic', 'primary', { type: 'submit' });
+  const save = smallButton('Lưu chủ đề', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'module__editor stack',
     attrs: { novalidate: true },
     children: [
       message,
-      field('Topic title', title),
-      subject ? field('Subject', subject, 'What the topic is about, shown on the path.') : null,
-      field('Description', description),
+      field('Tiêu đề chủ đề', title),
+      subject ? field('Chủ điểm', subject, 'Chủ đề nói về điều gì, hiển thị trên lộ trình.') : null,
+      field('Mô tả', description),
       assessment
-        ? field('Final assessment', assessment, exercises.length
-          ? 'Passing it (its pass mark) opens the next topic. Usually a test in the Review lesson.'
-          : 'Add an exercise or test to one of this topic’s lessons to choose it here.')
+        ? field('Đánh giá cuối', assessment, exercises.length
+          ? 'Vượt qua bài này (đạt điểm đạt của bài) sẽ mở chủ đề tiếp theo. Thường là một bài kiểm tra trong bài Ôn tập.'
+          : 'Hãy thêm một bài tập hoặc bài kiểm tra vào một bài học của chủ đề này để chọn ở đây.')
         : null,
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
-    if (!title.value.trim()) throw invalid('A topic needs a title.');
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
+    if (!title.value.trim()) throw invalid('Chủ đề cần có tiêu đề.');
     const payload = { title: title.value.trim(), description: description.value.trim() || null };
     if (curriculum) {
       payload.subject = subject.value.trim() || null;
@@ -639,7 +639,7 @@ function moduleEditor(module, curriculum) {
       .eq('id', module.id);
     if (error) throw error;
     await refreshView();
-    return 'Saved.';
+    return 'Đã lưu.';
   });
   return form;
 }
@@ -653,11 +653,11 @@ function lessonRow(lesson, index, lessons, message) {
         attrs: { href: `#lesson/${lesson.id}` },
         children: [
           el('p', { className: 'row__title', text: lesson.title }),
-          el('p', { className: 'row__sub', text: [`Lesson ${index + 1}`, skillInfo(lesson.skill)?.long].filter(Boolean).join(' · ') }),
+          el('p', { className: 'row__sub', text: [`Bài ${index + 1}`, skillInfo(lesson.skill)?.long].filter(Boolean).join(' · ') }),
         ],
       }),
-      lesson.is_published ? null : el('span', { className: 'badge badge--warning', text: 'Draft' }),
-      ...orderButtons('lessons', lessons, index, message, 'lesson'),
+      lesson.is_published ? null : el('span', { className: 'badge badge--warning', text: 'Bản nháp' }),
+      ...orderButtons('lessons', lessons, index, message, 'bài học'),
     ],
   });
 }
@@ -704,21 +704,21 @@ async function viewLesson(ctx, id) {
   paint(
     ctx,
     backLink(`#course/${course.id}`, course.title),
-    el('p', { className: 'text-muted text-sm section-gap', text: `Topic: ${module.title}` }),
+    el('p', { className: 'text-muted text-sm section-gap', text: `Chủ đề: ${module.title}` }),
     curriculum ? null : el('p', {
       className: 'alert alert--info section-gap',
-      text: 'Run sql/migrations/004_cefr_curriculum.sql to add lesson skills, speaking and writing tasks, Vietnamese examples and collocations.',
+      text: 'Hãy chạy sql/migrations/004_cefr_curriculum.sql để thêm kỹ năng cho bài học, bài tập nói và viết, ví dụ tiếng Việt và cụm từ đi cùng.',
     }),
     el('nav', {
       className: 'jump-links section-gap',
-      attrs: { 'aria-label': 'Lesson sections' },
+      attrs: { 'aria-label': 'Các phần của bài học' },
       children: [
-        ['#lesson-content', 'Content'],
-        ['#lesson-files', 'Files'],
-        ['#lesson-vocabulary', 'Vocabulary'],
-        ['#lesson-grammar', 'Grammar'],
-        tasks ? ['#lesson-tasks', 'Speak & write'] : null,
-        ['#lesson-exercises', 'Exercises'],
+        ['#lesson-content', 'Nội dung'],
+        ['#lesson-files', 'Tệp'],
+        ['#lesson-vocabulary', 'Từ vựng'],
+        ['#lesson-grammar', 'Ngữ pháp'],
+        tasks ? ['#lesson-tasks', 'Nói và viết'] : null,
+        ['#lesson-exercises', 'Bài tập'],
       ].filter(Boolean).map(([target, label]) => jumpLink(target, label)),
     }),
     anchor('lesson-content', lessonForm(lesson, curriculum)),
@@ -728,8 +728,8 @@ async function viewLesson(ctx, id) {
     tasks ? anchor('lesson-tasks', tasksSection(lesson, tasks)) : null,
     anchor('lesson-exercises', exercisesSection(lesson, exercises)),
     dangerZone(
-      'Delete lesson',
-      'This deletes the lesson with its files, vocabulary, grammar, exercises and every student result for them. It cannot be undone.',
+      'Xóa bài học',
+      'Thao tác này xóa bài học cùng tệp, từ vựng, ngữ pháp, bài tập và mọi kết quả của học viên. Không thể hoàn tác.',
       async () => {
         const paths = await lessonFilePaths([lesson.id]);
         const { error } = await supabase.from('lessons').delete().eq('id', lesson.id);
@@ -762,35 +762,35 @@ function lessonForm(lesson, curriculum) {
   const message = formMessage();
   const title = textInput('title', lesson.title, { maxlength: 160 });
   const skill = curriculum
-    ? selectInput('skill', [{ value: '', label: 'Not set' }, ...SKILLS.map((s) => ({ value: s.key, label: s.long }))], lesson.skill)
+    ? selectInput('skill', [{ value: '', label: 'Chưa đặt' }, ...SKILLS.map((s) => ({ value: s.key, label: s.long }))], lesson.skill)
     : null;
   const description = textArea('description', lesson.description, 2);
   const content = textArea('content', lesson.content, 14);
   content.classList.add('textarea--prose');
-  const published = checkbox('Published — visible to enrolled students', lesson.is_published);
-  const save = button('Save lesson', 'primary', { type: 'submit' });
+  const published = checkbox('Đã xuất bản — học viên đã đăng ký xem được', lesson.is_published);
+  const save = button('Lưu bài học', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'card stack section',
     attrs: { novalidate: true },
     children: [
-      el('h2', { className: 'section__title', text: 'Lesson' }),
+      el('h2', { className: 'section__title', text: 'Bài học' }),
       message,
-      field('Title', title),
-      skill ? field('Skill', skill, 'Its stage in the topic. Shown on the path and counted in the student’s progress by skill.') : null,
-      field('Short description', description),
+      field('Tiêu đề', title),
+      skill ? field('Kỹ năng', skill, 'Vị trí của bài trong chủ đề. Hiển thị trên lộ trình và được tính vào tiến độ theo kỹ năng của học viên.') : null,
+      field('Mô tả ngắn', description),
       field(
-        'Lesson content',
+        'Nội dung bài học',
         content,
-        'Plain text — reading passages go here too. Leave a blank line between paragraphs.',
+        'Văn bản thuần — bài đọc cũng nhập ở đây. Cách nhau một dòng trống giữa các đoạn.',
       ),
       published.node,
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
-    if (!title.value.trim()) throw invalid('A lesson needs a title.');
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
+    if (!title.value.trim()) throw invalid('Bài học cần có tiêu đề.');
     const { error } = await supabase
       .from('lessons')
       .update({
@@ -803,19 +803,19 @@ function lessonForm(lesson, curriculum) {
       .eq('id', lesson.id);
     if (error) throw error;
     setTitle(title.value.trim());
-    return 'Saved.';
+    return 'Đã lưu.';
   });
   return form;
 }
 
-const KIND_LABEL = { image: 'Image', pdf: 'PDF', audio: 'Audio' };
+const KIND_LABEL = { image: 'Hình ảnh', pdf: 'PDF', audio: 'Âm thanh' };
 
 function attachmentsSection(lesson, attachments) {
   const message = formMessage();
   const list = el('div', { className: 'stack stack--tight' });
 
   if (!attachments.length) {
-    list.append(el('p', { className: 'text-muted text-sm', text: 'No files uploaded to this lesson yet.' }));
+    list.append(el('p', { className: 'text-muted text-sm', text: 'Bài học này chưa có tệp nào.' }));
   }
   attachments.forEach((attachment, index) => {
     list.append(attachmentRow(attachment, index, attachments, message));
@@ -825,21 +825,21 @@ function attachmentsSection(lesson, attachments) {
     className: 'file-input',
     attrs: {
       type: 'file',
-      'aria-label': 'Lesson file',
+      'aria-label': 'Tệp của bài học',
       accept: [...UPLOAD_LIMITS.image.mime, ...UPLOAD_LIMITS.pdf.mime, ...UPLOAD_LIMITS.audio.mime,
         '.mp3', '.m4a', '.wav'].join(','),
     },
   });
-  const title = textInput('title', '', { maxlength: 160, placeholder: 'Optional — defaults to the file name' });
-  const upload = button('Upload file', 'primary');
+  const title = textInput('title', '', { maxlength: 160, placeholder: 'Tùy chọn — mặc định là tên tệp' });
+  const upload = button('Tải tệp lên', 'primary');
 
-  onAction(upload, message, 'Uploading…', async () => {
+  onAction(upload, message, 'Đang tải lên…', async () => {
     const chosen = file.files[0];
-    if (!chosen) throw invalid('Choose a file first.');
+    if (!chosen) throw invalid('Hãy chọn một tệp trước.');
 
     const mime = normalizedMime(chosen);
     const kind = kindFromMime(mime);
-    if (!kind) throw invalid('Upload an image (PNG, JPEG, WebP), a PDF, or audio (MP3, M4A, OGG, WAV, WebM).');
+    if (!kind) throw invalid('Hãy tải lên hình ảnh (PNG, JPEG, WebP), PDF hoặc âm thanh (MP3, M4A, OGG, WAV, WebM).');
     const problem = validateFile({ type: mime, size: chosen.size }, UPLOAD_LIMITS[kind]);
     if (problem) throw invalid(problem);
 
@@ -869,31 +869,31 @@ function attachmentsSection(lesson, attachments) {
   return el('section', {
     className: 'card stack section',
     children: [
-      el('h2', { className: 'section__title', text: 'Files' }),
+      el('h2', { className: 'section__title', text: 'Tệp' }),
       el('p', {
         className: 'text-muted text-sm',
-        text: 'Images and audio appear inside the lesson; PDFs open separately. Images up to 5 MB, PDFs up to 20 MB, audio up to 50 MB. Only enrolled students can open them.',
+        text: 'Hình ảnh và âm thanh hiển thị ngay trong bài học; PDF mở riêng. Hình ảnh tối đa 5 MB, PDF tối đa 20 MB, âm thanh tối đa 50 MB. Chỉ học viên đã đăng ký mới mở được.',
       }),
       message,
       list,
       el('div', {
         className: 'upload-box stack',
-        children: [field('File', file), field('Title', title), actions(upload)],
+        children: [field('Tệp', file), field('Tiêu đề', title), actions(upload)],
       }),
     ],
   });
 }
 
 function attachmentRow(attachment, index, attachments, message) {
-  const open = smallButton('Open');
+  const open = smallButton('Mở');
   open.addEventListener('click', () => openSigned(BUCKETS.media, attachment.storage_path, message));
-  const edit = smallButton('Edit');
+  const edit = smallButton('Sửa');
   const remove = deleteButton();
   const editor = attachmentEditor(attachment);
   collapsible(`attachment:${attachment.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!(await confirmDelete(`Delete “${attachment.title || attachment.file_name}”?`, 'The file is removed from the lesson and from storage.'))) return;
+    if (!(await confirmDelete(`Xóa “${attachment.title || attachment.file_name}”?`, 'Tệp sẽ bị gỡ khỏi bài học và khỏi bộ lưu trữ.'))) return;
     const { error } = await supabase.from('lesson_attachments').delete().eq('id', attachment.id);
     if (error) throw error;
     await removeFiles(BUCKETS.media, [attachment.storage_path]);
@@ -918,7 +918,7 @@ function attachmentRow(attachment, index, attachments, message) {
               detail ? el('p', { className: 'row__sub', text: detail }) : null,
             ],
           }),
-          ...orderButtons('lesson_attachments', attachments, index, message, 'file'),
+          ...orderButtons('lesson_attachments', attachments, index, message, 'tệp'),
         ],
       }),
       actions(open, edit, remove),
@@ -931,26 +931,26 @@ function attachmentEditor(attachment) {
   const message = formMessage();
   const title = textInput('title', attachment.title, { maxlength: 160 });
   const transcript = attachment.kind === 'audio' ? textArea('transcript', attachment.transcript, 6) : null;
-  const save = smallButton('Save', 'primary', { type: 'submit' });
+  const save = smallButton('Lưu', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'entry__editor stack',
     attrs: { novalidate: true },
     children: [
       message,
-      field('Title', title),
-      transcript ? field('Transcript', transcript, 'Shown under the audio player for students.') : null,
+      field('Tiêu đề', title),
+      transcript ? field('Bản ghi lời thoại', transcript, 'Hiển thị bên dưới trình phát âm thanh cho học viên.') : null,
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
     const update = { title: title.value.trim() || null };
     if (transcript) update.transcript = transcript.value.trim() || null;
     const { error } = await supabase.from('lesson_attachments').update(update).eq('id', attachment.id);
     if (error) throw error;
     await refreshView();
-    return 'Saved.';
+    return 'Đã lưu.';
   });
   return form;
 }
@@ -958,7 +958,7 @@ function attachmentEditor(attachment) {
 /* --- Levels ------------------------------------------------------------- */
 
 async function viewLevels(ctx) {
-  setTitle('Levels');
+  setTitle('Cấp độ');
 
   const { data, error } = await supabase
     .from('levels')
@@ -971,9 +971,9 @@ async function viewLevels(ctx) {
   paint(
     ctx,
     intro(
-      'Content',
-      'CEFR levels',
-      'The seven levels are fixed by the CEFR framework. Rename them or adjust their descriptions here.',
+      'Nội dung',
+      'Cấp độ CEFR',
+      'Bảy cấp độ được cố định theo khung CEFR. Bạn có thể đổi tên hoặc chỉnh mô tả ở đây.',
     ),
     el('div', { className: 'stack', children: data.map(levelCard) }),
     missing.length ? addLevelForm(missing) : null,
@@ -984,7 +984,7 @@ function levelCard(level) {
   const message = formMessage();
   const name = textInput('name', level.name, { maxlength: 80 });
   const description = textArea('description', level.description, 3);
-  const save = smallButton('Save', 'primary', { type: 'submit' });
+  const save = smallButton('Lưu', 'primary', { type: 'submit' });
   const courses = level.courses?.[0]?.count ?? 0;
 
   const form = el('form', {
@@ -995,24 +995,24 @@ function levelCard(level) {
         className: 'module__head',
         children: [
           levelChip(level.code),
-          el('span', { className: 'text-muted text-sm', text: `${courses} course${courses === 1 ? '' : 's'}` }),
+          el('span', { className: 'text-muted text-sm', text: `${courses} chương` }),
         ],
       }),
       message,
-      field('Name', name),
-      field('Description', description),
+      field('Tên', name),
+      field('Mô tả', description),
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
-    if (!name.value.trim()) throw invalid('A level needs a name.');
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
+    if (!name.value.trim()) throw invalid('Cấp độ cần có tên.');
     const { error } = await supabase
       .from('levels')
       .update({ name: name.value.trim(), description: description.value.trim() || null })
       .eq('id', level.id);
     if (error) throw error;
-    return `${level.code} saved.`;
+    return `Đã lưu ${level.code}.`;
   });
   return form;
 }
@@ -1023,22 +1023,22 @@ function addLevelForm(missing) {
   const message = formMessage();
   const code = selectInput('code', missing.map((c) => ({ value: c, label: c })), missing[0]);
   const name = textInput('name', '', { maxlength: 80 });
-  const create = button('Add level', 'primary', { type: 'submit' });
+  const create = button('Thêm cấp độ', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'card stack section',
     attrs: { novalidate: true },
     children: [
-      el('h2', { className: 'section__title', text: 'Missing levels' }),
+      el('h2', { className: 'section__title', text: 'Cấp độ còn thiếu' }),
       message,
-      field('Level', code),
-      field('Name', name),
+      field('Cấp độ', code),
+      field('Tên', name),
       actions(create),
     ],
   });
 
-  onSubmit(form, create, message, 'Adding…', async () => {
-    if (!name.value.trim()) throw invalid('A level needs a name.');
+  onSubmit(form, create, message, 'Đang thêm…', async () => {
+    if (!name.value.trim()) throw invalid('Cấp độ cần có tên.');
     const { error } = await supabase.from('levels').insert({
       code: code.value,
       name: name.value.trim(),
@@ -1054,13 +1054,13 @@ function addLevelForm(missing) {
 /* --- Students ----------------------------------------------------------- */
 
 function accountBadge(account) {
-  if (account.role === 'admin') return el('span', { className: 'badge', text: 'Admin' });
-  if (account.status === 'suspended') return el('span', { className: 'badge badge--danger', text: 'Suspended' });
-  return el('span', { className: 'badge', text: 'Student' });
+  if (account.role === 'admin') return el('span', { className: 'badge', text: 'Quản trị viên' });
+  if (account.status === 'suspended') return el('span', { className: 'badge badge--danger', text: 'Tạm khóa' });
+  return el('span', { className: 'badge', text: 'Học viên' });
 }
 
 async function viewStudents(ctx) {
-  setTitle('Students');
+  setTitle('Học viên');
 
   const [profiles, enrolments] = await Promise.all([
     supabase
@@ -1077,7 +1077,7 @@ async function viewStudents(ctx) {
 
   const list = el('div', { className: profiles.data.length ? 'list' : 'stack' });
   if (!profiles.data.length) {
-    emptyState(list, { title: 'No accounts yet', text: 'Accounts appear here after people register.' });
+    emptyState(list, { title: 'Chưa có tài khoản nào', text: 'Tài khoản sẽ hiện ở đây sau khi có người đăng ký.' });
   }
 
   for (const account of profiles.data) {
@@ -1093,7 +1093,7 @@ async function viewStudents(ctx) {
               el('p', { className: 'row__title', text: account.full_name || account.email }),
               el('p', {
                 className: 'row__sub',
-                text: `${account.email} · ${courses} course${courses === 1 ? '' : 's'} · joined ${formatDate(account.created_at)}`,
+                text: `${account.email} · ${courses} chương · tham gia ${formatDate(account.created_at)}`,
               }),
             ],
           }),
@@ -1105,8 +1105,8 @@ async function viewStudents(ctx) {
 
   paint(
     ctx,
-    intro('Accounts', 'Students'),
-    profiles.data.length > 5 ? filterBox(list, { label: 'Search students', placeholder: 'Search by name or email' }) : null,
+    intro('Tài khoản', 'Học viên'),
+    profiles.data.length > 5 ? filterBox(list, { label: 'Tìm học viên', placeholder: 'Tìm theo tên hoặc email' }) : null,
     list,
   );
 }
@@ -1147,12 +1147,12 @@ async function viewStudent(ctx, id) {
   const statusMessage = formMessage();
   const isSelf = account.id === me.id;
   const suspended = account.status === 'suspended';
-  const toggle = button(suspended ? 'Activate account' : 'Suspend account', suspended ? 'secondary' : 'danger', {
+  const toggle = button(suspended ? 'Kích hoạt tài khoản' : 'Tạm khóa tài khoản', suspended ? 'secondary' : 'danger', {
     disabled: isSelf,
-    title: isSelf ? 'You cannot suspend your own account' : null,
+    title: isSelf ? 'Bạn không thể tự tạm khóa tài khoản của mình' : null,
   });
   onAction(toggle, statusMessage, '…', async () => {
-    if (!suspended && !(await confirmDelete(`Suspend ${account.full_name || account.email}?`, 'They are signed out on their next visit and cannot sign in until reactivated.', 'Suspend'))) {
+    if (!suspended && !(await confirmDelete(`Tạm khóa ${account.full_name || account.email}?`, 'Họ sẽ bị đăng xuất ở lần truy cập tiếp theo và không đăng nhập được cho đến khi được kích hoạt lại.', 'Tạm khóa'))) {
       return;
     }
     const { error } = await supabase
@@ -1166,7 +1166,7 @@ async function viewStudent(ctx, id) {
   /* Enrolments with progress */
   const courses = el('div', { className: 'stack stack--tight' });
   if (!enrolmentsResult.data.length) {
-    courses.append(el('p', { className: 'text-muted text-sm', text: 'Not enrolled in any course.' }));
+    courses.append(el('p', { className: 'text-muted text-sm', text: 'Chưa đăng ký chương nào.' }));
   }
   for (const row of enrolmentsResult.data) {
     if (!row.courses) continue;
@@ -1197,8 +1197,8 @@ async function viewStudent(ctx, id) {
           el('div', {
             className: 'progress-meta',
             children: [
-              el('span', { text: `${done} of ${lessonIds.length} lessons` }),
-              el('span', { text: `Enrolled ${formatDate(row.enrolled_at)}` }),
+              el('span', { text: `${done}/${lessonIds.length} bài học` }),
+              el('span', { text: `Đăng ký ${formatDate(row.enrolled_at)}` }),
             ],
           }),
         ],
@@ -1209,7 +1209,7 @@ async function viewStudent(ctx, id) {
   /* Results */
   const results = el('div', { className: 'stack stack--tight' });
   if (!attemptsResult.data.length) {
-    results.append(el('p', { className: 'text-muted text-sm', text: 'No exercises or tests submitted yet.' }));
+    results.append(el('p', { className: 'text-muted text-sm', text: 'Chưa nộp bài tập hay bài kiểm tra nào.' }));
   }
   for (const attempt of attemptsResult.data) {
     const pct = attempt.max_score > 0 ? Math.round((attempt.score / attempt.max_score) * 100) : 0;
@@ -1221,10 +1221,10 @@ async function viewStudent(ctx, id) {
           el('div', {
             className: 'row__body',
             children: [
-              el('p', { className: 'row__title', text: attempt.exercises?.title ?? 'Exercise' }),
+              el('p', { className: 'row__title', text: attempt.exercises?.title ?? 'Bài tập' }),
               el('p', {
                 className: 'row__sub',
-                text: `${attempt.exercises?.kind === 'test' ? 'Test' : 'Exercise'} · ${formatDate(attempt.submitted_at)} · ${Number(attempt.score)} / ${Number(attempt.max_score)}`,
+                text: `${attempt.exercises?.kind === 'test' ? 'Bài kiểm tra' : 'Bài tập'} · ${formatDate(attempt.submitted_at)} · ${Number(attempt.score)} / ${Number(attempt.max_score)}`,
               }),
             ],
           }),
@@ -1238,7 +1238,7 @@ async function viewStudent(ctx, id) {
   const recent = el('div', { className: 'stack stack--tight' });
   const recentRows = progressResult.data.slice(0, 8);
   if (!recentRows.length) {
-    recent.append(el('p', { className: 'text-muted text-sm', text: 'No lessons opened yet.' }));
+    recent.append(el('p', { className: 'text-muted text-sm', text: 'Chưa mở bài học nào.' }));
   }
   for (const row of recentRows) {
     recent.append(
@@ -1248,13 +1248,13 @@ async function viewStudent(ctx, id) {
           el('div', {
             className: 'row__body',
             children: [
-              el('p', { className: 'row__title', text: row.lessons?.title ?? 'Lesson' }),
+              el('p', { className: 'row__title', text: row.lessons?.title ?? 'Bài học' }),
               el('p', { className: 'row__sub', text: formatDate(row.last_viewed_at) }),
             ],
           }),
           el('span', {
             className: `badge${row.status === 'completed' ? ' badge--success' : ''}`,
-            text: row.status === 'completed' ? 'Completed' : 'In progress',
+            text: row.status === 'completed' ? 'Đã hoàn thành' : 'Đang học',
           }),
         ],
       }),
@@ -1263,7 +1263,7 @@ async function viewStudent(ctx, id) {
 
   paint(
     ctx,
-    backLink('#students', 'All students'),
+    backLink('#students', 'Tất cả học viên'),
     el('section', {
       className: 'card stack section',
       children: [
@@ -1273,8 +1273,8 @@ async function viewStudent(ctx, id) {
             el('div', {
               className: 'module__heading',
               children: [
-                el('h1', { className: 'module__title', text: account.full_name || 'No name given' }),
-                el('p', { className: 'text-muted text-sm', text: `${account.email} · joined ${formatDate(account.created_at)}` }),
+                el('h1', { className: 'module__title', text: account.full_name || 'Chưa nhập tên' }),
+                el('p', { className: 'text-muted text-sm', text: `${account.email} · tham gia ${formatDate(account.created_at)}` }),
               ],
             }),
             accountBadge(account),
@@ -1287,13 +1287,13 @@ async function viewStudent(ctx, id) {
     el('div', {
       className: 'stat-row section',
       children: [
-        stat(String(enrolmentsResult.data.length), 'Courses'),
-        stat(String(completed.size), 'Lessons', 'completed'),
-        stat(String(attemptsResult.data.length), 'Attempts', 'submitted'),
+        stat(String(enrolmentsResult.data.length), 'Chương'),
+        stat(String(completed.size), 'Bài học', 'đã hoàn thành'),
+        stat(String(attemptsResult.data.length), 'Lượt làm bài', 'đã nộp'),
       ],
     }),
-    el('section', { className: 'section', children: [sectionHead('Courses and progress'), courses] }),
-    el('section', { className: 'section', children: [sectionHead('Exercise and test results'), results] }),
-    el('section', { className: 'section', children: [sectionHead('Recent lessons'), recent] }),
+    el('section', { className: 'section', children: [sectionHead('Chương và tiến độ'), courses] }),
+    el('section', { className: 'section', children: [sectionHead('Kết quả bài tập và bài kiểm tra'), results] }),
+    el('section', { className: 'section', children: [sectionHead('Bài học gần đây'), recent] }),
   );
 }

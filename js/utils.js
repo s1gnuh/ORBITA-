@@ -53,7 +53,7 @@ export function setMessage(node, text, variant = 'error') {
   node.className = text ? `alert alert--${variant}` : 'alert';
 }
 
-export function setBusy(button, busy, busyLabel = 'Working…') {
+export function setBusy(button, busy, busyLabel = 'Đang xử lý…') {
   if (!button) return;
   if (busy) {
     button.dataset.label = button.textContent;
@@ -69,7 +69,7 @@ export function setBusy(button, busy, busyLabel = 'Working…') {
 
 export function formatDate(value) {
   if (!value) return '';
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(value).toLocaleDateString('vi-VN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -81,8 +81,8 @@ export function formatDuration(minutes) {
   if (!Number.isFinite(total) || total <= 0) return '';
   const hours = Math.floor(total / 60);
   const mins = total % 60;
-  if (!hours) return `${mins} min`;
-  return mins ? `${hours} h ${mins} min` : `${hours} h`;
+  if (!hours) return `${mins} phút`;
+  return mins ? `${hours} giờ ${mins} phút` : `${hours} giờ`;
 }
 
 export function formatBytes(bytes) {
@@ -106,10 +106,10 @@ export function initials(name, email) {
 }
 
 export function validateFile(file, limit) {
-  if (!file) return 'Choose a file first.';
-  if (!limit.mime.includes(file.type)) return 'That file type is not allowed.';
+  if (!file) return 'Hãy chọn một tệp trước.';
+  if (!limit.mime.includes(file.type)) return 'Loại tệp này không được phép.';
   if (file.size > limit.bytes) {
-    return `That file is too large. Maximum ${Math.round(limit.bytes / 1024 / 1024)} MB.`;
+    return `Tệp quá lớn. Tối đa ${Math.round(limit.bytes / 1024 / 1024)} MB.`;
   }
   return null;
 }

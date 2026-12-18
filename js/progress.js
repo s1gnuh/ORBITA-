@@ -152,7 +152,7 @@ export function courseProgressCard(course, progress) {
                 children: [
                   /* Cover art already shows the level. */
                   course.levels && course.cover_path ? levelChip(course.levels.code) : null,
-                  finished ? el('span', { className: 'badge badge--success', text: 'Completed' }) : null,
+                  finished ? el('span', { className: 'badge badge--success', text: 'Đã hoàn thành' }) : null,
                 ],
               }),
               el('span', { className: 'course-tile__title', text: course.title }),
@@ -160,21 +160,21 @@ export function courseProgressCard(course, progress) {
           }),
         ],
       }),
-      progressBar(pct, `${course.title} progress`),
+      progressBar(pct, `Tiến độ ${course.title}`),
       el('div', {
         className: 'course-tile__foot',
         children: [
           el('div', {
             className: 'progress-meta',
             children: [
-              el('span', { text: total ? `${done} of ${total} lessons` : 'No lessons published yet' }),
+              el('span', { text: total ? `${done}/${total} bài học` : 'Chưa có bài học nào được xuất bản' }),
               el('span', { text: `${pct}%` }),
             ],
           }),
           target
             ? el('a', {
                 className: `btn ${finished ? 'btn--secondary' : 'btn--primary'} btn--sm`,
-                text: finished ? 'Review' : done ? 'Continue' : 'Start',
+                text: finished ? 'Xem lại' : done ? 'Tiếp tục' : 'Bắt đầu',
                 attrs: { href: `${ROUTES.lesson}?id=${target.id}` },
               })
             : null,
@@ -217,10 +217,10 @@ export function resultRow(attempt) {
       el('div', {
         className: 'row__body',
         children: [
-          el('p', { className: 'row__title', text: attempt.exercises?.title ?? 'Exercise' }),
+          el('p', { className: 'row__title', text: attempt.exercises?.title ?? 'Bài tập' }),
           el('p', {
             className: 'row__sub',
-            text: `${attempt.exercises?.kind === 'test' ? 'Test' : 'Exercise'} · ${formatDate(attempt.submitted_at)}`,
+            text: `${attempt.exercises?.kind === 'test' ? 'Bài kiểm tra' : 'Bài tập'} · ${formatDate(attempt.submitted_at)}`,
           }),
         ],
       }),
@@ -250,12 +250,12 @@ export function section(title, body, link) {
 export function continueBlock(lessonId, lessonTitle, courseTitle) {
   return el('a', {
     className: 'continue-card section',
-    attrs: { href: `${ROUTES.lesson}?id=${lessonId}`, 'aria-label': `Continue learning: ${lessonTitle}` },
+    attrs: { href: `${ROUTES.lesson}?id=${lessonId}`, 'aria-label': `Tiếp tục học: ${lessonTitle}` },
     children: [
       el('span', {
         className: 'continue-card__text',
         children: [
-          el('span', { className: 'continue-card__eyebrow', text: 'Continue learning' }),
+          el('span', { className: 'continue-card__eyebrow', text: 'Tiếp tục học' }),
           el('span', { className: 'continue-card__title', text: lessonTitle }),
           courseTitle ? el('span', { className: 'continue-card__sub', text: courseTitle }) : null,
         ],
@@ -299,15 +299,15 @@ export async function initMyLearning() {
     if (stats) host.append(...progressSections(stats));
     const skills = path?.level ? skillBars(path.skills) : null;
     if (skills) {
-      host.append(section(`Skills · ${path.level.code}`, el('div', { className: 'card', children: [skills] }), { label: 'Your path', href: ROUTES.explore }));
+      host.append(section(`Kỹ năng · ${path.level.code}`, el('div', { className: 'card', children: [skills] }), { label: 'Lộ trình của bạn', href: ROUTES.explore }));
     }
 
     if (!courses.length) {
       const empty = el('div');
       emptyState(empty, {
-        title: 'You have not enrolled yet',
-        text: 'Everything you enrol in will be collected here.',
-        action: { label: 'Start your path', href: ROUTES.explore },
+        title: 'Bạn chưa đăng ký chương nào',
+        text: 'Mọi chương bạn đăng ký sẽ được gom ở đây.',
+        action: { label: 'Bắt đầu lộ trình', href: ROUTES.explore },
       });
       host.append(empty);
       return;
@@ -315,7 +315,7 @@ export async function initMyLearning() {
 
     host.append(
       section(
-        'Chapters',
+        'Các chương',
         el('div', { className: 'stack card-grid', children: courses.map((c) => courseProgressCard(c, progress)) }),
       ),
     );
@@ -325,7 +325,7 @@ export async function initMyLearning() {
     const dueNow = due.count ?? 0;
     host.append(
       section(
-        'Vocabulary',
+        'Từ vựng',
         list([el('a', {
           className: 'row row--interactive',
           attrs: { href: ROUTES.vocabulary },
@@ -334,12 +334,12 @@ export async function initMyLearning() {
             el('div', {
               className: 'row__body',
               children: [
-                el('p', { className: 'row__title', text: 'Flashcards' }),
+                el('p', { className: 'row__title', text: 'Thẻ ghi nhớ' }),
                 el('p', {
                   className: 'row__sub',
                   text: words
-                    ? `${dueNow} due today · ${fresh} new · ${words} cards in total`
-                    : 'Words from your lessons will appear here',
+                    ? `${dueNow} đến hạn hôm nay · ${fresh} mới · tổng ${words} thẻ`
+                    : 'Từ vựng trong các bài học sẽ hiện ở đây',
                 }),
               ],
             }),
@@ -352,14 +352,14 @@ export async function initMyLearning() {
     const saved = bookmarks.data.filter((row) => row.lessons);
     host.append(
       section(
-        'Bookmarked lessons',
+        'Bài học đã đánh dấu',
         saved.length
           ? list(
               saved.map((row) =>
                 lessonLink(row.lesson_id, row.lessons.title, row.lessons.course_modules?.courses?.title, null, 'bookmark'),
               ),
             )
-          : el('p', { className: 'text-muted text-sm', text: 'Bookmark a lesson to keep it here.' }),
+          : el('p', { className: 'text-muted text-sm', text: 'Đánh dấu một bài học để giữ nó ở đây.' }),
       ),
     );
   } catch (error) {
@@ -405,42 +405,42 @@ function progressSections(stats) {
           }),
         ],
       }),
-      progressBar(orbit.pct, `Progress to Orbit ${orbit.level + 1}`),
-      el('p', { className: 'text-muted text-sm', text: `${orbit.next - Math.max(0, Number(stats.total_xp) || 0)} XP to Orbit ${orbit.level + 1}` }),
+      progressBar(orbit.pct, `Tiến độ lên Orbit ${orbit.level + 1}`),
+      el('p', { className: 'text-muted text-sm', text: `Còn ${orbit.next - Math.max(0, Number(stats.total_xp) || 0)} XP để lên Orbit ${orbit.level + 1}` }),
       el('div', {
         className: 'stat-row stat-row--four',
         children: [
-          statBox(stats.streak, 'Day streak'),
-          statBox(stats.best_streak, 'Best streak'),
-          statBox(stats.cards_learned, 'Words learned'),
-          statBox(stats.lessons_completed, 'Lessons done'),
+          statBox(stats.streak, 'Chuỗi ngày'),
+          statBox(stats.best_streak, 'Chuỗi dài nhất'),
+          statBox(stats.cards_learned, 'Từ đã học'),
+          statBox(stats.lessons_completed, 'Bài đã xong'),
         ],
       }),
     ],
   });
 
   const weekly = section(
-    'Weekly goal',
+    'Mục tiêu tuần',
     el('div', {
       className: 'card stack',
       children: [
         el('p', {
           className: 'weekly__text',
           children: [
-            el('strong', { text: `${Math.min(goalDays, WEEKLY_GOAL_DAYS)} of ${WEEKLY_GOAL_DAYS} days` }),
-            el('span', { className: 'text-muted', text: ` with your daily goal of ${goal} XP reached` }),
+            el('strong', { text: `${Math.min(goalDays, WEEKLY_GOAL_DAYS)}/${WEEKLY_GOAL_DAYS} ngày` }),
+            el('span', { className: 'text-muted', text: ` đạt mục tiêu hằng ngày ${goal} XP` }),
           ],
         }),
         weekStrip(stats.week, stats.today, goal),
         goalDays >= WEEKLY_GOAL_DAYS
-          ? el('p', { className: 'alert alert--success', text: 'Weekly goal complete. Great consistency.' })
-          : el('p', { className: 'text-subtle text-sm', text: `${stats.minutes_total} minutes studied in total. Change your daily goal in Profile.` }),
+          ? el('p', { className: 'alert alert--success', text: 'Đã hoàn thành mục tiêu tuần. Bạn học rất đều đặn.' })
+          : el('p', { className: 'text-subtle text-sm', text: `Tổng cộng đã học ${stats.minutes_total} phút. Đổi mục tiêu hằng ngày trong Hồ sơ.` }),
       ],
     }),
   );
 
   const achievements = section(
-    `Achievements · ${earned.filter((b) => b.earned).length} of ${earned.length}`,
+    `Thành tích · ${earned.filter((b) => b.earned).length}/${earned.length}`,
     el('ul', {
       className: 'badge-grid plain-list',
       attrs: { role: 'list' },

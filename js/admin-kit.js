@@ -34,7 +34,7 @@ export function paint(ctx, ...nodes) {
 
 export function setTitle(text) {
   qs('#admin-title').textContent = text;
-  document.title = `${text} · ORBITA Admin`;
+  document.title = `${text} · Quản trị ORBITA`;
 }
 
 /* Editors that were open before a refresh stay open after it, so saving one
@@ -136,7 +136,7 @@ export function smallButton(text, variant = 'quiet', attrs = {}) {
   return node;
 }
 
-export function deleteButton(text = 'Delete') {
+export function deleteButton(text = 'Xóa') {
   const node = smallButton(text, 'quiet');
   node.classList.add('btn--quiet-danger');
   return node;
@@ -184,10 +184,10 @@ export function inlineCreate(placeholder, label, onCreate) {
     event.preventDefault();
     const title = input.value.trim();
     if (!title) {
-      setMessage(message, 'Enter a title first.');
+      setMessage(message, 'Hãy nhập tiêu đề trước.');
       return;
     }
-    setBusy(submit, true, 'Adding…');
+    setBusy(submit, true, 'Đang thêm…');
     try {
       await onCreate(title);
     } catch (error) {
@@ -203,7 +203,7 @@ export function dangerZone(label, explanation, action) {
   const trigger = button(label, 'danger');
   trigger.addEventListener('click', async () => {
     if (!(await confirmDelete(`${label}?`, explanation, label))) return;
-    setBusy(trigger, true, 'Deleting…');
+    setBusy(trigger, true, 'Đang xóa…');
     try {
       await action();
     } catch (error) {
@@ -214,7 +214,7 @@ export function dangerZone(label, explanation, action) {
   return el('section', {
     className: 'danger-zone stack',
     children: [
-      el('h2', { className: 'section__title', text: 'Danger zone' }),
+      el('h2', { className: 'section__title', text: 'Vùng nguy hiểm' }),
       el('p', { className: 'text-muted text-sm', text: explanation }),
       message,
       actions(trigger),
@@ -297,8 +297,8 @@ export async function reorder(table, items, index, delta, message) {
 }
 
 export function orderButtons(table, items, index, message, noun) {
-  const up = iconButton('↑', `Move ${noun} up`, index === 0);
-  const down = iconButton('↓', `Move ${noun} down`, index === items.length - 1);
+  const up = iconButton('↑', `Chuyển ${noun} lên`, index === 0);
+  const down = iconButton('↓', `Chuyển ${noun} xuống`, index === items.length - 1);
   up.addEventListener('click', () => reorder(table, items, index, -1, message));
   down.addEventListener('click', () => reorder(table, items, index, 1, message));
   return [up, down];
@@ -380,7 +380,7 @@ export async function lessonFilePaths(lessonIds) {
 
 /* Destructive confirmations share one wording pattern: the question as the
  * title, the consequence as the body, a red action, and focus on Cancel. */
-export function confirmDelete(title, body, confirmLabel = 'Delete') {
+export function confirmDelete(title, body, confirmLabel = 'Xóa') {
   return confirmDialog({ title, body, confirmLabel, danger: true });
 }
 
@@ -393,7 +393,7 @@ export function filterBox(list, { label, placeholder }) {
     attrs: { type: 'search', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' },
   });
   const status = el('p', { className: 'text-subtle text-sm', attrs: { role: 'status', 'aria-live': 'polite' } });
-  const empty = el('p', { className: 'empty__text filter-empty', text: 'Nothing matches that search.', attrs: { hidden: true } });
+  const empty = el('p', { className: 'empty__text filter-empty', text: 'Không có kết quả nào khớp.', attrs: { hidden: true } });
   input.addEventListener('input', debounce(() => {
     const words = fold(input.value.trim()).split(/\s+/).filter(Boolean);
     let shown = 0;
@@ -403,7 +403,7 @@ export function filterBox(list, { label, placeholder }) {
       if (hit) shown += 1;
     }
     empty.hidden = shown > 0;
-    status.textContent = words.length ? `${shown} of ${list.children.length} shown` : '';
+    status.textContent = words.length ? `Hiển thị ${shown}/${list.children.length}` : '';
   }, 150));
   return el('div', { className: 'search filter-box', attrs: { role: 'search' }, children: [input, status, empty] });
 }

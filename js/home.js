@@ -25,14 +25,14 @@ import {
 
 /* One line a day, the same all day. Encouragement, never pressure. */
 const LINES = [
-  'Small steps every day add up to fluency.',
-  'Ten minutes today beats an hour someday.',
-  'Every word you learn widens your orbit.',
-  'Mistakes show you the edge of what you know. Step past it.',
-  'Read it, hear it, say it, write it.',
-  'Steady beats fast. Come back tomorrow too.',
-  'Review is where new words become yours.',
-  'One lesson is a good day. Two is a great one.',
+  'Mỗi ngày một bước nhỏ rồi sẽ thành thành thạo.',
+  'Mười phút hôm nay hơn một giờ của "để mai".',
+  'Mỗi từ bạn học làm quỹ đạo của bạn rộng thêm.',
+  'Lỗi sai chỉ ra ranh giới của điều bạn biết. Hãy bước qua nó.',
+  'Đọc nó, nghe nó, nói nó, viết nó.',
+  'Đều đặn quan trọng hơn nhanh. Ngày mai hãy quay lại nhé.',
+  'Ôn tập là lúc từ mới thật sự thuộc về bạn.',
+  'Một bài học là một ngày tốt. Hai bài là một ngày tuyệt vời.',
 ];
 
 function dayOfYear(date = new Date()) {
@@ -41,9 +41,9 @@ function dayOfYear(date = new Date()) {
 
 function motivation(stats) {
   if (stats) {
-    if (stats.today_xp >= stats.daily_goal) return 'Daily goal reached. Anything more is a bonus.';
+    if (stats.today_xp >= stats.daily_goal) return 'Đã đạt mục tiêu hằng ngày. Phần thêm là điểm cộng.';
     if (stats.streak > 0 && !stats.active_today) {
-      return `Any lesson, exercise or flashcard today keeps your ${stats.streak}-day streak alive.`;
+      return `Chỉ cần một bài học, bài tập hay thẻ ghi nhớ hôm nay là giữ được chuỗi ${stats.streak} ngày.`;
     }
   }
   return LINES[dayOfYear() % LINES.length];
@@ -53,11 +53,12 @@ export async function initDashboard() {
   const { profile } = await requireAuth();
   renderNav();
 
-  const first = profile.full_name?.split(' ')[0] || 'there';
+  /* Vietnamese names put the given name last. */
+  const first = profile.full_name?.trim().split(/\s+/).pop() || 'bạn';
   const hour = new Date().getHours();
-  const part = hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening';
+  const part = hour >= 5 && hour < 12 ? 'Chào buổi sáng' : hour >= 12 && hour < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   qs('#greeting').textContent = `${part}, ${first}`;
-  qs('#today').textContent = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  qs('#today').textContent = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   qs('#admin-entry').hidden = !isAdmin(profile);
 
   const host = qs('#dashboard');
@@ -105,9 +106,9 @@ export async function initDashboard() {
     if (!courses.length) {
       const empty = el('div');
       emptyState(empty, {
-        title: 'Nothing in your orbit yet',
-        text: 'Choose your CEFR level in Explore and your path opens its first chapter for you.',
-        action: { label: 'Start your path', href: ROUTES.explore },
+        title: 'Quỹ đạo của bạn còn trống',
+        text: 'Hãy chọn cấp độ CEFR trong mục Khám phá, lộ trình sẽ tự mở chương đầu tiên cho bạn.',
+        action: { label: 'Bắt đầu lộ trình', href: ROUTES.explore },
       });
       host.append(empty);
       celebrateNew(profile.id, stats);
@@ -130,7 +131,7 @@ export async function initDashboard() {
     host.append(
       el('section', {
         className: 'section',
-        attrs: { 'aria-label': 'Keep learning' },
+        attrs: { 'aria-label': 'Tiếp tục học' },
         children: [continueCard, tiles.length ? el('div', { className: 'tiles', children: tiles }) : null],
       }),
     );
@@ -138,12 +139,12 @@ export async function initDashboard() {
     if (stats) {
       host.append(
         section(
-          'Daily missions',
+          'Nhiệm vụ hằng ngày',
           el('div', {
             className: 'stack stack--tight',
             children: [
               el('div', { className: 'missions', children: (stats.missions ?? []).map(missionRow) }),
-              el('p', { className: 'text-subtle text-sm', text: 'New missions every day at midnight. Bonus XP counts toward your goal.' }),
+              el('p', { className: 'text-subtle text-sm', text: 'Nhiệm vụ mới mỗi ngày vào lúc nửa đêm. XP thưởng được tính vào mục tiêu của bạn.' }),
             ],
           }),
         ),
@@ -155,7 +156,7 @@ export async function initDashboard() {
     if (studied.length) {
       host.append(
         section(
-          'Recently studied words',
+          'Từ đã học gần đây',
           el('ul', {
             className: 'word-chips plain-list',
             attrs: { role: 'list' },
@@ -174,16 +175,16 @@ export async function initDashboard() {
               }),
             ),
           }),
-          { label: 'All flashcards', href: ROUTES.vocabulary },
+          { label: 'Tất cả thẻ ghi nhớ', href: ROUTES.vocabulary },
         ),
       );
     }
 
     host.append(
       section(
-        'Your chapters',
+        'Các chương của bạn',
         el('div', { className: 'stack card-grid', children: courses.slice(0, 4).map((c) => courseProgressCard(c, progress)) }),
-        courses.length > 4 ? { label: 'All chapters', href: ROUTES.myLearning } : null,
+        courses.length > 4 ? { label: 'Tất cả các chương', href: ROUTES.myLearning } : null,
       ),
     );
 
@@ -191,7 +192,7 @@ export async function initDashboard() {
     if (recentRows.length) {
       host.append(
         section(
-          'Recently opened',
+          'Mở gần đây',
           list(
             recentRows.map((row) =>
               lessonLink(
@@ -216,16 +217,16 @@ export async function initDashboard() {
       .slice(0, 3);
     host.append(
       section(
-        `Completed lessons · ${completed.length}`,
+        `Bài học đã hoàn thành · ${completed.length}`,
         latestCompleted.length
-          ? list(latestCompleted.map((row) => lessonLink(row.lesson_id, lessonTitles.get(row.lesson_id), `Completed ${formatDate(row.completed_at)}`, null, 'check')))
-          : el('p', { className: 'text-muted text-sm', text: 'Mark a lesson complete when you finish it and it will show here.' }),
+          ? list(latestCompleted.map((row) => lessonLink(row.lesson_id, lessonTitles.get(row.lesson_id), `Hoàn thành ${formatDate(row.completed_at)}`, null, 'check')))
+          : el('p', { className: 'text-muted text-sm', text: 'Đánh dấu hoàn thành khi học xong, bài học sẽ hiện ở đây.' }),
       ),
       section(
-        'Latest results',
+        'Kết quả gần đây',
         attempts.data.length
           ? list(attempts.data.map(resultRow))
-          : el('p', { className: 'text-muted text-sm', text: 'Exercise and test scores will appear here.' }),
+          : el('p', { className: 'text-muted text-sm', text: 'Điểm bài tập và bài kiểm tra sẽ hiện ở đây.' }),
       ),
     );
 
@@ -275,24 +276,24 @@ function todayCard(stats) {
     children: [
       ring(xp, goal, {
         className: 'today-card__ring',
-        children: [value, el('span', { className: 'today-card__goal', text: `of ${goal} XP` })],
+        children: [value, el('span', { className: 'today-card__goal', text: `/ ${goal} XP` })],
       }),
       el('div', {
         className: 'today-card__body',
         children: [
-          el('h2', { className: 'today-card__title', text: reached ? 'Goal reached' : 'Today’s goal', attrs: { id: 'today-card-title' } }),
+          el('h2', { className: 'today-card__title', text: reached ? 'Đã đạt mục tiêu' : 'Mục tiêu hôm nay', attrs: { id: 'today-card-title' } }),
           el('p', {
             className: 'today-card__text',
-            text: reached ? `${xp} XP earned today. Well done.` : `${goal - xp} XP to go. ${xp ? 'Nearly there.' : 'One lesson gets you most of the way.'}`,
+            text: reached ? `Hôm nay bạn đã được ${xp} XP. Làm tốt lắm.` : `Còn ${goal - xp} XP nữa. ${xp ? 'Sắp tới rồi.' : 'Một bài học là gần đủ.'}`,
           }),
           el('ul', {
             className: 'today-card__facts plain-list',
             attrs: { role: 'list' },
             children: [
               missions.length
-                ? el('li', { children: [icon('target'), el('span', { text: `${missionsDone} of ${missions.length} missions` })] })
+                ? el('li', { children: [icon('target'), el('span', { text: `${missionsDone}/${missions.length} nhiệm vụ` })] })
                 : null,
-              el('li', { children: [icon('bolt'), el('span', { text: `${weekXp} XP this week` })] }),
+              el('li', { children: [icon('bolt'), el('span', { text: `${weekXp} XP tuần này` })] }),
             ],
           }),
         ],
@@ -307,10 +308,10 @@ function streakCard(stats) {
   const number = el('span', { className: 'streak-card__number' });
   countUp(number, days);
   const text = stats.active_today
-    ? 'You have learned today. See you tomorrow.'
+    ? 'Hôm nay bạn đã học rồi. Hẹn gặp lại ngày mai.'
     : days
-      ? 'Learn something today to keep it going.'
-      : 'Learn something today to start a streak.';
+      ? 'Hãy học một chút hôm nay để giữ chuỗi.'
+      : 'Hãy học một chút hôm nay để bắt đầu chuỗi.';
 
   return el('section', {
     className: `card streak-card section${stats.active_today ? ' streak-card--lit' : ''}`,
@@ -326,7 +327,7 @@ function streakCard(stats) {
               el('h2', {
                 className: 'streak-card__title',
                 attrs: { id: 'streak-card-title' },
-                children: [number, el('span', { className: 'streak-card__unit', text: ' day streak' })],
+                children: [number, el('span', { className: 'streak-card__unit', text: ' ngày liên tiếp' })],
               }),
               el('p', { className: 'streak-card__text', text }),
             ],
@@ -334,7 +335,7 @@ function streakCard(stats) {
         ],
       }),
       weekStrip(stats.week, stats.today, stats.daily_goal),
-      el('p', { className: 'streak-card__best', text: best ? `Best streak: ${best} day${best === 1 ? '' : 's'}` : 'Your best streak will show here.' }),
+      el('p', { className: 'streak-card__best', text: best ? `Chuỗi dài nhất: ${best} ngày` : 'Chuỗi dài nhất của bạn sẽ hiện ở đây.' }),
     ],
   });
 }
@@ -359,24 +360,24 @@ function activityTiles(dueCount, openAttempts) {
     tile({
       iconName: 'cards',
       tone: 'cards',
-      eyebrow: 'Flashcards',
-      title: dueCount ? `Review ${dueCount} card${dueCount === 1 ? '' : 's'}` : 'Learn new words',
-      sub: dueCount ? 'Due today' : 'Practise your vocabulary',
+      eyebrow: 'Thẻ ghi nhớ',
+      title: dueCount ? `Ôn ${dueCount} thẻ` : 'Học từ mới',
+      sub: dueCount ? 'Đến hạn hôm nay' : 'Luyện từ vựng của bạn',
       href: ROUTES.vocabulary,
     }),
     ...openAttempts.map((attempt) =>
       tile({
         iconName: 'pencil',
         tone: 'exercise',
-        eyebrow: attempt.exercises.kind === 'test' ? 'Unfinished test' : 'Unfinished exercise',
+        eyebrow: attempt.exercises.kind === 'test' ? 'Bài kiểm tra đang làm dở' : 'Bài tập đang làm dở',
         title: attempt.exercises.title,
-        sub: `Started ${formatDate(attempt.started_at)}`,
+        sub: `Bắt đầu ${formatDate(attempt.started_at)}`,
         href: `${ROUTES.exercise}?id=${attempt.exercise_id}`,
       }),
     ),
   ];
   if (tiles.length === 1) {
-    tiles.push(tile({ iconName: 'explore', tone: 'explore', eyebrow: 'Explore', title: 'Your learning path', sub: 'Topics from Pre-A1 to C2', href: ROUTES.explore }));
+    tiles.push(tile({ iconName: 'explore', tone: 'explore', eyebrow: 'Khám phá', title: 'Lộ trình học của bạn', sub: 'Các chủ đề từ Pre-A1 đến C2', href: ROUTES.explore }));
   }
   return tiles;
 }

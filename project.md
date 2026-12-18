@@ -230,8 +230,17 @@ migration 002) and the assessment API (`exercise_overview`,
 the rewards API (`learning_stats`, `daily_missions`, `log_study_time`, plus
 the logging triggers; also migration 003), and the curriculum API
 (`curriculum_path`, internal `curriculum_topics`; also migration 004).
+Migration 005 is data only: Vietnamese level names, replacing the English
+defaults but never an administrator's own wording.
 
 ## 9. UI/UX
+
+**Language** — the interface is Vietnamese (`<html lang="vi">`, dates and
+times in `vi-VN`); the English learning content (lesson text, words,
+phonetics, grammar, questions, model answers) is shown as authored and marked
+`lang="en"`. The slogan "Your knowledge. Your orbit." stays English as part of
+the brand. Admin screens are Vietnamese too. Server error messages are
+translated in `js/supabase.js` (`SERVER_MESSAGES`), so SQL needs no change.
 
 Mobile is the highest priority. The result must feel like a real mobile app, not
 a desktop site squeezed onto a phone.
@@ -341,7 +350,18 @@ deployment through Vercel succeeds.
 
 ## 12. Current state
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-18_
+
+- **Vietnamese interface pass (2026-12-18, user's answer to the open
+  question):** every screen, student and admin, is now in Vietnamese; the
+  learning content stays English (see §13). Strings were translated in place,
+  with no i18n layer. Not verified in a real browser; checked so far: every
+  module parses, a scan finds no English literal left in `js/` outside the
+  intended ones (brand slogan, API values), and the static pages render
+  Vietnamese correctly in headless Edge. Service worker v9. Optional
+  `sql/migrations/005_vietnamese_levels.sql` renames the seven seeded levels
+  (not yet run by the user; the app works without it, level names just stay
+  English until it is).
 
 - **Migration 004 applied** (user, 2026-12-16) and verified from outside:
   `curriculum_path` and `practice_tasks` both exist and refuse the anon role
@@ -463,6 +483,16 @@ _Last updated: 2026-12-16_
       the choice. My Learning shows the Skills card. In admin, add the
       standard 8-lesson sequence to an empty topic, pick a topic's final
       assessment, and add a speaking/writing task with model audio.
+  15. Vietnamese interface (after this deploy): sign in, Home, Explore, a
+      lesson, flashcards, an exercise and its result, My Learning, Profile and
+      the admin screens read as Vietnamese with no English left over, and
+      nothing is cut off or overflows at 360 px (long words wrap in buttons,
+      the four rating buttons, the bottom bar, the week strip). Dates read
+      "18 thg 12, 2026"; flashcard intervals read "10 ph", "4 ng". After
+      migration 005 the level names are Vietnamese (Sơ cấp, Cơ bản, …). Errors
+      from the server (wrong password, attempts used up, …) show in
+      Vietnamese. Lesson text, words and questions are in English and the
+      page marks them `lang="en"`.
 - **Repo:** branch `main` tracks `origin/main` at
   `https://github.com/s1gnuh/ORBITA-.git`. The rename to `ORBITA` is still
   pending in GitHub settings (no `gh` CLI here).
@@ -746,9 +776,25 @@ _Last updated: 2026-12-16_
   trigger, not a free-standing exercise picker, so it can never point
   outside the topic it gates.
 
+- **2026-12-18** — Vietnamese interface, English learning content (user's
+  answer to the open question). Strings were translated in place rather than
+  through an i18n dictionary: the app is single-language by decision, so a
+  lookup layer would be machinery with no second language to serve. _How to
+  apply:_ new UI text is written in Vietnamese directly; new learning content
+  carries `lang="en"`. Terms: Chapter = Chương, Topic = Chủ đề, Lesson = Bài
+  học, Exercise = Bài tập, Test = Bài kiểm tra, Flashcards = Thẻ ghi nhớ,
+  Streak = Chuỗi ngày, Orbit stays "Orbit", XP stays "XP". Skill labels
+  (Từ vựng, Luyện từ, Ngữ pháp, Nghe, Đọc, Nói, Viết, Ôn tập) live in
+  `js/config.js`; the standard-sequence button writes those Vietnamese
+  titles as draft lessons. Parts of speech keep their stored English value
+  and show the Vietnamese term only in the admin select. The greeting uses
+  the last word of the name (Vietnamese given name). Flashcard intervals use
+  ph / giờ / ng / th / năm. The slogan stays English. Levels' names are DB
+  data, so they change through `sql/seed.sql` (fresh installs) and migration
+  005 (existing ones).
+
 ### Open questions
-- UI copy language: English-only interface, or Vietnamese interface with English
-  learning content? Vocabulary already carries Vietnamese meanings.
+- None.
 
 ## 14. Maintaining this file
 

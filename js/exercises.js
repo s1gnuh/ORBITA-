@@ -19,11 +19,11 @@ import { loadStats, checkRewards, trackStudyTime, countUp, xpChip, reducedMotion
 
 const STORE_PREFIX = 'orbita:attempt:';
 const TYPE_LABELS = {
-  multiple_choice: 'Multiple choice',
-  true_false: 'True or false',
-  fill_blank: 'Fill in the blank',
-  matching: 'Matching',
-  short_answer: 'Short answer',
+  multiple_choice: 'Trắc nghiệm',
+  true_false: 'Đúng hoặc sai',
+  fill_blank: 'Điền vào chỗ trống',
+  matching: 'Nối cặp',
+  short_answer: 'Trả lời ngắn',
 };
 
 let host;
@@ -42,7 +42,7 @@ export async function initExercise() {
   try {
     if (attemptId) await showReview(attemptId);
     else if (exerciseId) await showIntro(exerciseId);
-    else throw new Error('No exercise was specified.');
+    else throw new Error('Không chỉ rõ bài tập nào.');
   } catch (error) {
     fail(error);
   }
@@ -74,7 +74,7 @@ function scorePct(score, max) {
 }
 
 function kindLabel(kind) {
-  return kind === 'test' ? 'Test' : 'Exercise';
+  return kind === 'test' ? 'Bài kiểm tra' : 'Bài tập';
 }
 
 /* --- Intro -------------------------------------------------------------- */
@@ -89,23 +89,23 @@ async function showIntro(exerciseId) {
   const empty = Number(overview.question_count) === 0;
 
   const facts = [
-    ['Questions', String(overview.question_count)],
-    ['Points', points(overview.total_points)],
-    ['Time limit', overview.duration_minutes ? formatDuration(overview.duration_minutes) : 'None'],
-    ['Pass mark', `${overview.passing_score}%`],
-    ['Attempts', max === null ? `${used} used · unlimited` : `${used} of ${max} used`],
+    ['Số câu hỏi', String(overview.question_count)],
+    ['Tổng điểm', points(overview.total_points)],
+    ['Thời gian', overview.duration_minutes ? formatDuration(overview.duration_minutes) : 'Không giới hạn'],
+    ['Điểm đạt', `${overview.passing_score}%`],
+    ['Lượt làm', max === null ? `đã dùng ${used} · không giới hạn` : `đã dùng ${used}/${max}`],
   ];
 
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
   const start = el('button', {
     className: 'btn btn--primary btn--block',
-    text: overview.open_attempt ? 'Resume attempt' : used ? 'Try again' : `Start ${kindLabel(overview.kind).toLowerCase()}`,
+    text: overview.open_attempt ? 'Tiếp tục làm bài' : used ? 'Làm lại' : `Bắt đầu ${kindLabel(overview.kind).toLowerCase()}`,
     attrs: { type: 'button', disabled: exhausted || empty },
   });
 
   start.addEventListener('click', async () => {
     setMessage(message, '');
-    setBusy(start, true, 'Opening…');
+    setBusy(start, true, 'Đang mở…');
     try {
       const attempt = await rpc('start_exercise_attempt', { p_exercise_id: exerciseId });
       runAttempt(overview, attempt);
@@ -137,16 +137,16 @@ async function showIntro(exerciseId) {
         overview.duration_minutes && !overview.open_attempt
           ? el('p', {
               className: 'alert alert--info',
-              text: `The timer starts when you press Start and keeps running if you leave the page. At zero your answers are submitted automatically.`,
+              text: `Đồng hồ bắt đầu chạy khi bạn bấm Bắt đầu và vẫn chạy nếu bạn rời trang. Khi về 0, bài làm sẽ tự động được nộp.`,
             })
           : null,
-        exhausted ? el('p', { className: 'alert alert--info', text: 'You have used every attempt for this one.' }) : null,
-        empty ? el('p', { className: 'alert alert--info', text: 'This has no questions yet.' }) : null,
+        exhausted ? el('p', { className: 'alert alert--info', text: 'Bạn đã dùng hết số lượt làm của bài này.' }) : null,
+        empty ? el('p', { className: 'alert alert--info', text: 'Bài này chưa có câu hỏi.' }) : null,
         message,
         start,
         el('a', {
           className: 'btn btn--quiet btn--block',
-          text: 'Back to the lesson',
+          text: 'Về bài học',
           attrs: { href: `${ROUTES.lesson}?id=${overview.lesson_id}` },
         }),
       ],
@@ -158,7 +158,7 @@ async function showIntro(exerciseId) {
       el('section', {
         className: 'section',
         children: [
-          el('h2', { className: 'section__title section__title--spaced', text: 'Your attempts' }),
+          el('h2', { className: 'section__title section__title--spaced', text: 'Các lượt làm của bạn' }),
           el('div', {
             className: 'list',
             children: overview.attempts.map((attempt) =>
@@ -169,7 +169,7 @@ async function showIntro(exerciseId) {
                   el('div', {
                     className: 'row__body',
                     children: [
-                      el('p', { className: 'row__title', text: `${points(attempt.score)} of ${points(attempt.max_score)} points` }),
+                      el('p', { className: 'row__title', text: `${points(attempt.score)}/${points(attempt.max_score)} điểm` }),
                       el('p', { className: 'row__sub', text: formatDate(attempt.submitted_at) }),
                     ],
                   }),
@@ -244,7 +244,7 @@ function runAttempt(overview, attempt) {
   /* Each question card shows a tick once it has an answer. */
   const paintCount = () => {
     const done = questions.filter((q) => isAnswered(q, answers[q.id])).length;
-    counter.textContent = `${done} of ${questions.length} answered`;
+    counter.textContent = `Đã trả lời ${done}/${questions.length}`;
     fill.style.transform = `scaleX(${questions.length ? done / questions.length : 0})`;
     questions.forEach((q, i) => {
       const answered = isAnswered(q, answers[q.id]);
@@ -253,7 +253,7 @@ function runAttempt(overview, attempt) {
       if (dot) {
         dot.classList.toggle('is-answered', answered);
         dot.classList.toggle('is-current', i === step);
-        dot.setAttribute('aria-label', `Question ${i + 1}${answered ? ', answered' : ''}`);
+        dot.setAttribute('aria-label', `Câu ${i + 1}${answered ? ', đã trả lời' : ''}`);
         if (i === step) dot.setAttribute('aria-current', 'step');
         else dot.removeAttribute('aria-current');
       }
@@ -262,20 +262,20 @@ function runAttempt(overview, attempt) {
   };
 
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'alert' } });
-  const submit = el('button', { className: 'btn btn--primary btn--block', text: 'Submit answers', attrs: { type: 'button' } });
+  const submit = el('button', { className: 'btn btn--primary btn--block', text: 'Nộp bài', attrs: { type: 'button' } });
 
   /* One question at a time. Every card stays in the page (hidden ones keep
    * their answers), the dots jump anywhere, and Submit waits on the last. */
-  const back = el('button', { className: 'btn btn--secondary', text: 'Back', attrs: { type: 'button' } });
-  const next = el('button', { className: 'btn btn--primary', text: 'Next', attrs: { type: 'button' } });
+  const back = el('button', { className: 'btn btn--secondary', text: 'Quay lại', attrs: { type: 'button' } });
+  const next = el('button', { className: 'btn btn--primary', text: 'Tiếp', attrs: { type: 'button' } });
   const dots = el('ol', {
     className: 'steps plain-list',
-    attrs: { role: 'list', 'aria-label': 'Questions' },
+    attrs: { role: 'list', 'aria-label': 'Các câu hỏi' },
     children: questions.map((q, i) => {
       const dot = el('button', {
         className: 'steps__dot',
         text: String(i + 1),
-        attrs: { type: 'button', 'data-step': i, 'aria-label': `Question ${i + 1}` },
+        attrs: { type: 'button', 'data-step': i, 'aria-label': `Câu ${i + 1}` },
       });
       dot.addEventListener('click', () => go(i));
       return el('li', { children: [dot] });
@@ -322,7 +322,7 @@ function runAttempt(overview, attempt) {
     submitting = true;
     clearInterval(timer);
     setMessage(message, '');
-    setBusy(submit, true, auto ? 'Time is up — submitting…' : 'Submitting…');
+    setBusy(submit, true, auto ? 'Hết giờ — đang nộp bài…' : 'Đang nộp bài…');
     try {
       const review = await rpc('submit_exercise_attempt', { p_attempt_id: attempt.attempt_id, p_answers: answers });
       forgetAnswers(attempt.attempt_id);
@@ -335,7 +335,7 @@ function runAttempt(overview, attempt) {
     } catch (error) {
       submitting = false;
       setBusy(submit, false);
-      setMessage(message, `${describeError(error)} Your answers are saved on this device; try again.`);
+      setMessage(message, `${describeError(error)} Câu trả lời đã được lưu trên thiết bị này; hãy thử lại.`);
     }
   }
 
@@ -344,12 +344,12 @@ function runAttempt(overview, attempt) {
     if (submitting) return;
     const left = paintCount();
     const ok = await confirmDialog({
-      title: left ? `Submit with ${left} unanswered?` : 'Submit your answers?',
+      title: left ? `Nộp bài khi còn ${left} câu chưa trả lời?` : 'Nộp bài làm của bạn?',
       body: left
-        ? `${left} question${left === 1 ? ' is' : 's are'} still blank and will score zero. You cannot change answers after submitting.`
-        : 'You cannot change your answers after submitting.',
-      confirmLabel: left ? 'Submit anyway' : 'Submit',
-      cancelLabel: 'Keep working',
+        ? `${left} câu còn trống và sẽ bị 0 điểm. Bạn không thể đổi câu trả lời sau khi nộp.`
+        : 'Bạn không thể đổi câu trả lời sau khi nộp.',
+      confirmLabel: left ? 'Vẫn nộp' : 'Nộp bài',
+      cancelLabel: 'Làm tiếp',
     });
     if (!ok) return;
     haptic(15);
@@ -390,14 +390,14 @@ function runAttempt(overview, attempt) {
       const left = Math.max(0, deadline - (Date.now() + offset));
       const mins = Math.floor(left / 60000);
       const secs = Math.floor((left % 60000) / 1000);
-      clock.textContent = `${mins}:${String(secs).padStart(2, '0')} left`;
+      clock.textContent = `Còn ${mins}:${String(secs).padStart(2, '0')}`;
       clock.classList.toggle('quiz-bar__clock--low', left <= 60000);
       if (left <= 0) send(true);
     };
     tick();
     timer = setInterval(tick, 1000);
   } else {
-    clock.textContent = 'No time limit';
+    clock.textContent = 'Không giới hạn thời gian';
   }
 }
 
@@ -407,7 +407,7 @@ function questionCard(question, index, value, update, total) {
 
   if (question.type === 'multiple_choice' || question.type === 'true_false') {
     const choices = question.type === 'true_false'
-      ? [{ id: 'true', label: 'True' }, { id: 'false', label: 'False' }]
+      ? [{ id: 'true', label: 'Đúng' }, { id: 'false', label: 'Sai' }]
       : question.options;
     input = el('div', {
       className: 'choices',
@@ -427,9 +427,9 @@ function questionCard(question, index, value, update, total) {
       children: question.options.map((option) => {
         const select = el('select', {
           className: 'select',
-          attrs: { 'aria-label': `Match for ${option.label}` },
+          attrs: { 'aria-label': `Ghép với ${option.label}` },
           children: [
-            el('option', { text: 'Choose…', attrs: { value: '' } }),
+            el('option', { text: 'Chọn…', attrs: { value: '' } }),
             ...question.targets.map((target) =>
               el('option', { text: target, attrs: { value: target, selected: current[option.id] === target } }),
             ),
@@ -456,7 +456,7 @@ function questionCard(question, index, value, update, total) {
         autocapitalize: 'off',
         spellcheck: 'false',
         maxlength: 2000,
-        placeholder: multiline ? 'Your answer' : 'Type the missing word or words',
+        placeholder: multiline ? 'Câu trả lời của bạn' : 'Nhập từ hoặc cụm từ còn thiếu',
         ...(multiline ? { rows: 3 } : { type: 'text' }),
       },
     });
@@ -473,12 +473,12 @@ function questionCard(question, index, value, update, total) {
         children: [
           el('p', {
             className: 'question__meta',
-            text: `Question ${index + 1} of ${total} · ${TYPE_LABELS[question.type] ?? ''} · ${points(question.points)} pt${Number(question.points) === 1 ? '' : 's'}`,
+            text: `Câu ${index + 1}/${total} · ${TYPE_LABELS[question.type] ?? ''} · ${points(question.points)} điểm`,
           }),
-          el('span', { className: 'question__done', text: 'Answered' }),
+          el('span', { className: 'question__done', text: 'Đã trả lời' }),
         ],
       }),
-      el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { id: legendId, tabindex: '-1' } }),
+      el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { id: legendId, tabindex: '-1', lang: 'en' } }),
       input,
     ],
   });
@@ -534,17 +534,17 @@ function renderReview(review, { fresh = false, before = null } = {}) {
     el('section', {
       className: `result section${attempt.passed ? ' result--passed' : ''}${fresh && attempt.passed ? ' result--celebrate' : ''}`,
       children: [
-        el('p', { className: 'result__eyebrow', text: `${kindLabel(exercise.kind)} result` }),
+        el('p', { className: 'result__eyebrow', text: `Kết quả ${kindLabel(exercise.kind).toLowerCase()}` }),
         scoreRing(pct, { animate: fresh }),
         el('p', {
           className: 'result__detail',
-          text: `${points(attempt.score)} of ${points(attempt.max_score)} points · pass mark ${exercise.passing_score}%`,
+          text: `${points(attempt.score)}/${points(attempt.max_score)} điểm · điểm đạt ${exercise.passing_score}%`,
         }),
         el('span', {
           className: `badge ${attempt.passed ? 'badge--success' : 'badge--danger'}`,
-          text: attempt.passed ? 'Passed' : 'Not passed yet',
+          text: attempt.passed ? 'Đạt' : 'Chưa đạt',
         }),
-        el('p', { className: 'text-subtle text-sm', text: `Submitted ${formatDate(attempt.submitted_at)}` }),
+        el('p', { className: 'text-subtle text-sm', text: `Đã nộp ${formatDate(attempt.submitted_at)}` }),
         xpHost,
       ],
     }),
@@ -552,12 +552,12 @@ function renderReview(review, { fresh = false, before = null } = {}) {
       className: 'stack section',
       children: ownAttempt
         ? [
-            el('a', { className: 'btn btn--primary btn--block', text: `Back to the ${kindLabel(exercise.kind).toLowerCase()}`, attrs: { href: `${ROUTES.exercise}?id=${exercise.id}` } }),
-            el('a', { className: 'btn btn--secondary btn--block', text: 'Back to the lesson', attrs: { href: `${ROUTES.lesson}?id=${exercise.lesson_id}` } }),
+            el('a', { className: 'btn btn--primary btn--block', text: `Về ${kindLabel(exercise.kind).toLowerCase()}`, attrs: { href: `${ROUTES.exercise}?id=${exercise.id}` } }),
+            el('a', { className: 'btn btn--secondary btn--block', text: 'Về bài học', attrs: { href: `${ROUTES.lesson}?id=${exercise.lesson_id}` } }),
           ]
-        : [el('a', { className: 'btn btn--secondary btn--block', text: 'Back to administration', attrs: { href: `${ROUTES.admin}#exercise/${exercise.id}` } })],
+        : [el('a', { className: 'btn btn--secondary btn--block', text: 'Về trang quản trị', attrs: { href: `${ROUTES.admin}#exercise/${exercise.id}` } })],
     }),
-    el('h2', { className: 'section__title section__title--spaced', text: 'Review' }),
+    el('h2', { className: 'section__title section__title--spaced', text: 'Xem lại bài làm' }),
     el('ol', {
       className: 'quiz plain-list',
       attrs: { role: 'list' },
@@ -580,9 +580,9 @@ function reviewCard(question, index) {
   const answered = question.response !== null || question.selected_option_id !== null;
   const state = question.is_correct ? 'correct' : awarded > 0 ? 'partial' : 'wrong';
   const badge = {
-    correct: ['badge--success', 'Correct'],
-    partial: ['badge--warning', 'Partly correct'],
-    wrong: ['badge--danger', answered ? 'Incorrect' : 'Not answered'],
+    correct: ['badge--success', 'Đúng'],
+    partial: ['badge--warning', 'Đúng một phần'],
+    wrong: ['badge--danger', answered ? 'Sai' : 'Chưa trả lời'],
   }[state];
 
   const card = el('li', {
@@ -591,16 +591,16 @@ function reviewCard(question, index) {
       el('div', {
         className: 'question__head',
         children: [
-          el('p', { className: 'question__meta', text: `Question ${index + 1} · ${points(awarded)} / ${points(full)} pt${full === 1 ? '' : 's'}` }),
+          el('p', { className: 'question__meta', text: `Câu ${index + 1} · ${points(awarded)} / ${points(full)} điểm` }),
           el('span', { className: `badge ${badge[0]}`, text: badge[1] }),
         ],
       }),
-      el('p', { className: 'question__prompt pre-line', text: question.prompt }),
+      el('p', { className: 'question__prompt pre-line', text: question.prompt, attrs: { lang: 'en' } }),
       ...answerLines(question),
       question.explanation?.trim()
         ? el('div', {
             className: 'explanation',
-            children: [el('p', { className: 'explanation__label', text: 'Why' }), el('p', { className: 'pre-line', text: question.explanation })],
+            children: [el('p', { className: 'explanation__label', text: 'Giải thích' }), el('p', { className: 'pre-line', text: question.explanation })],
           })
         : null,
     ],
@@ -620,22 +620,22 @@ function answerLine(label, value, variant) {
 
 function answerLines(question) {
   const options = question.options ?? [];
-  const none = 'No answer';
+  const none = 'Không có câu trả lời';
 
   if (question.type === 'multiple_choice') {
     const chosen = options.find((option) => option.id === question.selected_option_id);
     const correct = options.filter((option) => option.is_correct).map((option) => option.label);
     return [
-      answerLine('Your answer', chosen?.label ?? question.response ?? none, question.is_correct ? 'right' : 'wrong'),
-      question.is_correct ? null : answerLine('Correct answer', correct.join(' / ') || '—'),
+      answerLine('Câu trả lời của bạn', chosen?.label ?? question.response ?? none, question.is_correct ? 'right' : 'wrong'),
+      question.is_correct ? null : answerLine('Đáp án đúng', correct.join(' / ') || '—'),
     ];
   }
 
   if (question.type === 'true_false') {
-    const word = (v) => (v === 'true' ? 'True' : v === 'false' ? 'False' : null);
+    const word = (v) => (v === 'true' ? 'Đúng' : v === 'false' ? 'Sai' : null);
     return [
-      answerLine('Your answer', word(question.response) ?? none, question.is_correct ? 'right' : 'wrong'),
-      question.is_correct ? null : answerLine('Correct answer', word(String(question.correct_answer ?? '').trim().toLowerCase()) ?? '—'),
+      answerLine('Câu trả lời của bạn', word(question.response) ?? none, question.is_correct ? 'right' : 'wrong'),
+      question.is_correct ? null : answerLine('Đáp án đúng', word(String(question.correct_answer ?? '').trim().toLowerCase()) ?? '—'),
     ];
   }
 
@@ -662,7 +662,7 @@ function answerLines(question) {
                 className: 'match-review__answer',
                 children: [
                   el('span', { className: right ? 'answer--right' : 'answer--wrong', text: pick ?? none }),
-                  right ? null : el('span', { className: 'match-review__correct', text: ` (correct: ${option.match_target ?? '—'})` }),
+                  right ? null : el('span', { className: 'match-review__correct', text: ` (đúng: ${option.match_target ?? '—'})` }),
                 ],
               }),
             ],
@@ -674,9 +674,9 @@ function answerLines(question) {
 
   const accepted = String(question.correct_answer ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
   return [
-    answerLine('Your answer', question.response?.trim() ? question.response : none, question.is_correct ? 'right' : 'wrong'),
+    answerLine('Câu trả lời của bạn', question.response?.trim() ? question.response : none, question.is_correct ? 'right' : 'wrong'),
     question.is_correct || !accepted.length
       ? null
-      : answerLine(accepted.length > 1 ? 'Accepted answers' : 'Correct answer', accepted.join(' / ')),
+      : answerLine(accepted.length > 1 ? 'Các đáp án được chấp nhận' : 'Đáp án đúng', accepted.join(' / ')),
   ];
 }

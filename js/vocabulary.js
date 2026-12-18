@@ -25,7 +25,7 @@ const WORD_FIELDS = 'id, lesson_id, term, phonetic, audio_path, part_of_speech, 
 /* With migration 004, words also carry a Vietnamese example and collocations. */
 const wordFields = async () => ((await curriculumReady()) ? `${WORD_FIELDS}, example_vi, collocations` : WORD_FIELDS);
 const CARD_FIELDS = 'vocabulary_id, state, step, ease, interval_days, due_at, reps, lapses, last_reviewed_at';
-const STATE_LABELS = { new: 'New', learning: 'Learning', relearning: 'Relearning', review: 'Review' };
+const STATE_LABELS = { new: 'Mới', learning: 'Đang học', relearning: 'Học lại', review: 'Ôn tập' };
 
 let host;
 let studentId;
@@ -45,9 +45,9 @@ export async function initVocabulary() {
 
     if (!words.length) {
       emptyState(host, {
-        title: 'No words to study yet',
-        text: 'Vocabulary appears here once your lessons include it.',
-        action: { label: 'My Learning', href: ROUTES.myLearning },
+        title: 'Chưa có từ nào để học',
+        text: 'Từ vựng sẽ hiện ở đây khi các bài học của bạn có từ vựng.',
+        action: { label: 'Học tập', href: ROUTES.myLearning },
       });
       return;
     }
@@ -91,7 +91,7 @@ async function loadWords(lessonId, courseId) {
     ]);
     if (words.error) throw words.error;
     if (lesson.error) throw lesson.error;
-    return { words: order(words.data), scope: lesson.data ? `Lesson · ${lesson.data.title}` : 'Lesson' };
+    return { words: order(words.data), scope: lesson.data ? `Bài học · ${lesson.data.title}` : 'Bài học' };
   }
 
   if (courseId) {
@@ -102,18 +102,18 @@ async function loadWords(lessonId, courseId) {
     if (course.error) throw course.error;
     const lessons = flattenLessons(modules);
     const position = new Map(lessons.map((lesson, i) => [lesson.id, i]));
-    if (!lessons.length) return { words: [], scope: course.data?.title ?? 'Course' };
+    if (!lessons.length) return { words: [], scope: course.data?.title ?? 'Chương' };
 
     const { data, error } = await supabase.from('vocabulary').select(await wordFields()).in('lesson_id', lessons.map((l) => l.id));
     if (error) throw error;
     /* Course order first, then each lesson's own word order. */
     const words = order(data).sort((a, b) => (position.get(a.lesson_id) ?? 0) - (position.get(b.lesson_id) ?? 0));
-    return { words, scope: course.data ? `Course · ${course.data.title}` : 'Course' };
+    return { words, scope: course.data ? `Chương · ${course.data.title}` : 'Chương' };
   }
 
   const { data, error } = await supabase.from('vocabulary').select(await wordFields()).order('created_at');
   if (error) throw error;
-  return { words: order(data), scope: 'All your vocabulary' };
+  return { words: order(data), scope: 'Toàn bộ từ vựng của bạn' };
 }
 
 function setKeys(handler) {
@@ -132,11 +132,11 @@ function countBox(value, label, variant) {
 }
 
 function dueText(card, now) {
-  if (card.state === 'new') return 'New';
+  if (card.state === 'new') return 'Mới';
   const due = new Date(card.due_at);
-  if (due <= now) return `${STATE_LABELS[card.state]} · due now`;
+  if (due <= now) return `${STATE_LABELS[card.state]} · đến hạn ngay`;
   const sameDay = due.toDateString() === now.toDateString();
-  return `${STATE_LABELS[card.state]} · due ${sameDay ? due.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : formatDate(due)}`;
+  return `${STATE_LABELS[card.state]} · hạn ${sameDay ? due.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : formatDate(due)}`;
 }
 
 function showOverview() {
@@ -148,7 +148,7 @@ function showOverview() {
 
   const study = el('button', {
     className: 'btn btn--primary btn--block',
-    text: 'Study now',
+    text: 'Học ngay',
     attrs: { type: 'button', disabled: !studyable },
   });
   study.addEventListener('click', () => startSession());
@@ -159,8 +159,8 @@ function showOverview() {
     ? el('p', {
         className: 'alert alert--success',
         text: limitReached
-          ? `You have finished this deck for today. The daily limit of ${getDailyNewCards()} new cards is reached; more unlock tomorrow.`
-          : `You have finished this deck for now.${upcoming ? ` Next card is due ${upcoming.toDateString() === now.toDateString() ? 'later today' : formatDate(upcoming)}.` : ''}`,
+          ? `Hôm nay bạn đã học xong bộ thẻ này. Đã đủ giới hạn ${getDailyNewCards()} thẻ mới mỗi ngày; ngày mai sẽ có thêm.`
+          : `Bạn đã học xong bộ thẻ này lúc này.${upcoming ? ` Thẻ tiếp theo đến hạn ${upcoming.toDateString() === now.toDateString() ? 'vào cuối hôm nay' : formatDate(upcoming)}.` : ''}`,
       })
     : null;
 
@@ -188,16 +188,16 @@ function showOverview() {
   host.append(
     el('div', {
       className: 'deck-counts section-gap',
-      children: [countBox(counts.new, 'New', 'new'), countBox(counts.learning, 'Learning', 'learning'), countBox(counts.review, 'To review', 'review')],
+      children: [countBox(counts.new, 'Mới', 'new'), countBox(counts.learning, 'Đang học', 'learning'), countBox(counts.review, 'Cần ôn', 'review')],
     }),
     el('div', { className: 'stack section-gap', children: [finished, study] }),
     el('p', {
       className: 'text-muted text-sm section-gap',
-      text: `${deck.length} card${deck.length === 1 ? '' : 's'} in this deck · ${graduated} graduated · up to ${getDailyNewCards()} new cards a day.`,
+      text: `${deck.length} thẻ trong bộ này · ${graduated} thẻ đã thuộc · tối đa ${getDailyNewCards()} thẻ mới mỗi ngày.`,
     }),
     el('details', {
       className: 'card deck-browse',
-      children: [el('summary', { text: `Browse all cards (${deck.length})` }), list],
+      children: [el('summary', { text: `Xem tất cả thẻ (${deck.length})` }), list],
     }),
   );
 }
@@ -231,7 +231,7 @@ function startSession() {
     let revealed = false;
     let saving = false;
 
-    const end = el('button', { className: 'btn btn--quiet btn--sm', text: 'End session', attrs: { type: 'button' } });
+    const end = el('button', { className: 'btn btn--quiet btn--sm', text: 'Kết thúc', attrs: { type: 'button' } });
     end.addEventListener('click', () => finish());
 
     /* The queue the current card came from is underlined, as in Anki. */
@@ -247,7 +247,7 @@ function startSession() {
       children: [
         el('p', {
           className: 'study-bar__counts',
-          attrs: { 'aria-label': `${counts.new} new, ${counts.learning} learning, ${counts.review} to review` },
+          attrs: { 'aria-label': `${counts.new} mới, ${counts.learning} đang học, ${counts.review} cần ôn` },
           children: [count('new', counts.new), count('learning', counts.learning), count('review', counts.review)],
         }),
         end,
@@ -255,7 +255,7 @@ function startSession() {
     });
     const progress = el('div', {
       className: 'study-progress',
-      attrs: { role: 'progressbar', 'aria-label': 'Session progress', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(share * 100) },
+      attrs: { role: 'progressbar', 'aria-label': 'Tiến độ buổi học', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(share * 100) },
       children: [fill],
     });
 
@@ -265,19 +265,19 @@ function startSession() {
       children: [
         word.part_of_speech ? el('p', { className: 'word__pos', text: word.part_of_speech }) : null,
         word.meaning_vi ? el('p', { className: 'flashcard__meaning', text: word.meaning_vi, attrs: { lang: 'vi' } }) : null,
-        word.definition_en ? el('p', { className: 'flashcard__definition', text: word.definition_en }) : null,
-        word.example ? el('p', { className: 'word__example', text: word.example }) : null,
+        word.definition_en ? el('p', { className: 'flashcard__definition', text: word.definition_en, attrs: { lang: 'en' } }) : null,
+        word.example ? el('p', { className: 'word__example', text: word.example, attrs: { lang: 'en' } }) : null,
         word.example_vi ? el('p', { className: 'word__example-vi', text: word.example_vi, attrs: { lang: 'vi' } }) : null,
         collocationList(word.collocations),
       ],
     });
 
-    const reveal = el('button', { className: 'btn btn--primary btn--block', text: 'Show answer', attrs: { type: 'button' } });
+    const reveal = el('button', { className: 'btn btn--primary btn--block', text: 'Hiện đáp án', attrs: { type: 'button' } });
 
     const intervals = previewIntervals(card, now);
     const answers = el('div', {
       className: 'rate-buttons',
-      attrs: { hidden: true, role: 'group', 'aria-label': 'How well did you remember?' },
+      attrs: { hidden: true, role: 'group', 'aria-label': 'Bạn nhớ tốt đến đâu?' },
       children: RATINGS.map((rating) => {
         const button = el('button', {
           className: `rate rate--${rating.key}`,
@@ -292,7 +292,7 @@ function startSession() {
       }),
     });
 
-    const tapHint = el('span', { className: 'flashcard__hint', text: 'Tap the card to reveal' });
+    const tapHint = el('span', { className: 'flashcard__hint', text: 'Chạm vào thẻ để lật' });
 
     const doReveal = () => {
       if (revealed) return;
@@ -334,7 +334,7 @@ function startSession() {
       if (error) {
         saving = false;
         for (const button of answers.querySelectorAll('button')) button.disabled = false;
-        setMessage(message, `${describeError(error)} Your answer was not saved; try again.`);
+        setMessage(message, `${describeError(error)} Câu trả lời chưa được lưu; hãy thử lại.`);
         return;
       }
 
@@ -371,8 +371,8 @@ function startSession() {
           el('div', {
             className: 'flashcard__front',
             children: [
-              el('span', { className: 'flashcard__term', text: word.term }),
-              word.phonetic ? el('span', { className: 'flashcard__phonetic', text: word.phonetic }) : null,
+              el('span', { className: 'flashcard__term', text: word.term, attrs: { lang: 'en' } }),
+              word.phonetic ? el('span', { className: 'flashcard__phonetic', text: word.phonetic, attrs: { lang: 'en' } }) : null,
               tapHint,
             ],
           }),
@@ -391,7 +391,7 @@ function startSession() {
       cardNode,
       message,
       el('div', { className: 'study-actions', children: [reveal, answers] }),
-      el('p', { className: 'text-subtle text-sm text-center study-hint', text: 'Keyboard: Space to show the answer, 1–4 to rate.' }),
+      el('p', { className: 'text-subtle text-sm text-center study-hint', text: 'Bàn phím: Space để hiện đáp án, 1–4 để chọn mức nhớ.' }),
     );
   }
 
@@ -404,7 +404,7 @@ function startSession() {
 async function sessionSummary(studied, beforePromise) {
   setKeys(null);
   const xpHost = el('p', { className: 'session-summary__xp', attrs: { 'aria-live': 'polite' } });
-  const back = el('button', { className: 'btn btn--primary btn--block', text: 'Back to the deck', attrs: { type: 'button' } });
+  const back = el('button', { className: 'btn btn--primary btn--block', text: 'Về bộ thẻ', attrs: { type: 'button' } });
   back.addEventListener('click', () => showOverview());
 
   clear(host);
@@ -414,12 +414,12 @@ async function sessionSummary(studied, beforePromise) {
       attrs: { 'aria-labelledby': 'session-summary-title' },
       children: [
         el('span', { className: 'session-summary__mark', attrs: { 'aria-hidden': 'true' }, children: [cometIcon(true)] }),
-        el('h2', { className: 'session-summary__title', text: 'Session complete', attrs: { id: 'session-summary-title' } }),
-        el('p', { className: 'session-summary__text', text: `You studied ${studied} card${studied === 1 ? '' : 's'}.` }),
+        el('h2', { className: 'session-summary__title', text: 'Hoàn thành buổi học', attrs: { id: 'session-summary-title' } }),
+        el('p', { className: 'session-summary__text', text: `Bạn đã học ${studied} thẻ.` }),
         xpHost,
         el('div', {
           className: 'stack',
-          children: [back, el('a', { className: 'btn btn--quiet btn--block', text: 'Home', attrs: { href: ROUTES.home } })],
+          children: [back, el('a', { className: 'btn btn--quiet btn--block', text: 'Trang chủ', attrs: { href: ROUTES.home } })],
         }),
       ],
     }),
@@ -429,6 +429,6 @@ async function sessionSummary(studied, beforePromise) {
   const [before, after] = await Promise.all([beforePromise, checkRewards(studentId, { xpToast: false }).then((r) => r.stats)]);
   if (before && after) {
     const gained = Math.max(0, Number(after.total_xp) - Number(before.total_xp));
-    if (gained) xpHost.append(xpChip(gained, { done: true }), el('span', { className: 'text-muted', text: ' earned this session' }));
+    if (gained) xpHost.append(xpChip(gained, { done: true }), el('span', { className: 'text-muted', text: ' trong buổi học này' }));
   }
 }

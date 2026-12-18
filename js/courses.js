@@ -78,8 +78,8 @@ export async function initExplore() {
       filters.hidden = true;
       search.closest('.search').hidden = true;
       emptyState(list, {
-        title: 'No chapters published yet',
-        text: 'Chapters appear here as soon as an administrator publishes them.',
+        title: 'Chưa có chương nào được xuất bản',
+        text: 'Các chương sẽ hiện ở đây ngay khi quản trị viên xuất bản.',
       });
       return;
     }
@@ -104,11 +104,11 @@ export async function initExplore() {
     const render = () => {
       clear(list);
       const shown = all.filter((course) => (active === 'all' || course.levels?.code === active) && matches(course));
-      status.textContent = `${shown.length} chapter${shown.length === 1 ? '' : 's'} shown`;
+      status.textContent = `Hiển thị ${shown.length} chương`;
       if (!shown.length) {
         emptyState(list, query
-          ? { title: 'No chapters match your search', text: 'Try a different word, or clear the search to see every chapter.' }
-          : { title: `No ${active} chapters yet`, text: 'Try another level.' });
+          ? { title: 'Không có chương nào khớp với tìm kiếm', text: 'Hãy thử từ khác, hoặc xóa ô tìm kiếm để xem mọi chương.' }
+          : { title: `Chưa có chương ${active}`, text: 'Hãy thử cấp độ khác.' });
         return;
       }
       for (const course of shown) list.append(catalogueCard(course, enrolled.has(course.id), lessonCounts.get(course.id)));
@@ -119,7 +119,7 @@ export async function initExplore() {
       render();
     }, 180));
 
-    const chips = [['all', `All · ${all.length}`], ...CEFR_LEVELS.filter((c) => perLevel.has(c)).map((c) => [c, `${c} · ${perLevel.get(c)}`])];
+    const chips = [['all', `Tất cả · ${all.length}`], ...CEFR_LEVELS.filter((c) => perLevel.has(c)).map((c) => [c, `${c} · ${perLevel.get(c)}`])];
     clear(filters);
     for (const [value, label] of chips) {
       const chip = el('button', {
@@ -148,7 +148,7 @@ export async function initExplore() {
 
 function catalogueCard(course, isEnrolled, lessonCount) {
   const meta = [
-    Number.isInteger(lessonCount) ? `${lessonCount} lesson${lessonCount === 1 ? '' : 's'}` : null,
+    Number.isInteger(lessonCount) ? `${lessonCount} bài học` : null,
     formatDuration(course.estimated_minutes),
   ].filter(Boolean).join(' · ');
   return el('a', {
@@ -160,7 +160,7 @@ function catalogueCard(course, isEnrolled, lessonCount) {
         className: 'course-card__overlay',
         children: [
           course.levels && course.cover_path ? levelChip(course.levels.code) : el('span'),
-          isEnrolled ? el('span', { className: 'badge badge--success', text: 'Enrolled' }) : null,
+          isEnrolled ? el('span', { className: 'badge badge--success', text: 'Đã đăng ký' }) : null,
         ],
       }),
       el('div', {
@@ -185,7 +185,7 @@ export async function initCourse() {
   const id = param('id');
 
   try {
-    if (!id) throw new Error('No course was specified.');
+    if (!id) throw new Error('Không chỉ rõ chương nào.');
 
     const [courseResult, enrolmentResult, modules] = await Promise.all([
       supabase
@@ -208,9 +208,9 @@ export async function initCourse() {
     if (!course) {
       clear(host);
       emptyState(host, {
-        title: 'Chapter not available',
-        text: 'It may have been unpublished. Your path in Explore shows the current chapters.',
-        action: { label: 'Open your path', href: ROUTES.explore },
+        title: 'Chương không khả dụng',
+        text: 'Có thể chương đã được gỡ xuất bản. Lộ trình trong mục Khám phá hiển thị các chương hiện có.',
+        action: { label: 'Mở lộ trình của bạn', href: ROUTES.explore },
       });
       return;
     }
@@ -234,8 +234,8 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
   const objectives = (course.objectives ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
   const meta = [
     formatDuration(course.estimated_minutes),
-    `${modules.length} topic${modules.length === 1 ? '' : 's'}`,
-    `${lessons.length} lesson${lessons.length === 1 ? '' : 's'}`,
+    `${modules.length} chủ đề`,
+    `${lessons.length} bài học`,
   ].filter(Boolean).join(' · ');
 
   clear(host);
@@ -266,7 +266,7 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
       el('section', {
         className: 'section',
         children: [
-          el('h2', { className: 'section__title section__title--spaced', text: 'What you will learn' }),
+          el('h2', { className: 'section__title section__title--spaced', text: 'Bạn sẽ học được gì' }),
           el('ul', {
             className: 'objectives',
             attrs: { role: 'list' },
@@ -281,10 +281,10 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
     el('section', {
       className: 'section',
       children: [
-        el('h2', { className: 'section__title section__title--spaced', text: 'Topics' }),
+        el('h2', { className: 'section__title section__title--spaced', text: 'Chủ đề' }),
         modules.length
           ? el('div', { className: 'outline-group', children: modules.map((m, i) => outlineModule(m, i, enrolled, progress, upNext, modules.length)) })
-          : el('p', { className: 'text-muted', text: 'The topics for this chapter are still being written.' }),
+          : el('p', { className: 'text-muted', text: 'Các chủ đề của chương này vẫn đang được biên soạn.' }),
       ],
     }),
   );
@@ -292,11 +292,11 @@ function renderCourse(host, course, modules, enrolled, progress, studentId) {
 
 function enrolPanel(course, studentId, lessons) {
   const message = el('p', { className: 'alert', attrs: { hidden: true, role: 'status' } });
-  const button = el('button', { className: 'btn btn--primary btn--block', text: 'Enrol in this chapter', attrs: { type: 'button' } });
+  const button = el('button', { className: 'btn btn--primary btn--block', text: 'Đăng ký chương này', attrs: { type: 'button' } });
 
   button.addEventListener('click', async () => {
     setMessage(message, '');
-    setBusy(button, true, 'Enrolling…');
+    setBusy(button, true, 'Đang đăng ký…');
     const { error } = await supabase.from('course_enrollments').insert({ student_id: studentId, course_id: course.id });
     if (error && error.code !== '23505') {
       setBusy(button, false);
@@ -309,7 +309,7 @@ function enrolPanel(course, studentId, lessons) {
   return el('section', {
     className: 'card stack section',
     children: [
-      el('p', { className: 'text-muted', text: 'Enrol to open the lessons, track your progress and take the exercises.' }),
+      el('p', { className: 'text-muted', text: 'Đăng ký để mở bài học, theo dõi tiến độ và làm bài tập.' }),
       message,
       button,
     ],
@@ -324,21 +324,21 @@ function progressPanel(course, lessons, progress) {
   return el('section', {
     className: 'card stack section',
     children: [
-      progressBar(pct, 'Chapter progress'),
+      progressBar(pct, 'Tiến độ của chương'),
       el('div', {
         className: 'progress-meta',
-        children: [el('span', { text: `${done} of ${total} lessons complete` }), el('span', { text: `${pct}%` })],
+        children: [el('span', { text: `${done}/${total} bài học đã xong` }), el('span', { text: `${pct}%` })],
       }),
       target
         ? el('a', {
             className: 'btn btn--primary btn--block',
-            text: finished ? 'Review from the start' : done ? `Continue: ${target.title}` : 'Start the first lesson',
+            text: finished ? 'Xem lại từ đầu' : done ? `Tiếp tục: ${target.title}` : 'Bắt đầu bài học đầu tiên',
             attrs: { href: `${ROUTES.lesson}?id=${target.id}` },
           })
         : null,
       el('a', {
         className: 'btn btn--secondary btn--block',
-        text: 'Practise this chapter’s vocabulary',
+        text: 'Luyện từ vựng của chương này',
         attrs: { href: `${ROUTES.vocabulary}?course=${course.id}` },
       }),
     ],
@@ -361,14 +361,14 @@ function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
       attrs: { 'aria-hidden': 'true' },
       children: [status === 'completed' ? icon('check') : document.createTextNode(String(lessonIndex + 1))],
     });
-    const label = status === 'completed' ? 'Completed' : isNext ? 'Up next' : status ? 'In progress' : null;
+    const label = status === 'completed' ? 'Đã hoàn thành' : isNext ? 'Tiếp theo' : status ? 'Đang học' : null;
     const body = el('span', {
       className: 'row__body',
       children: [
         el('span', { className: 'row__title', text: lesson.title }),
         el('span', {
           className: `row__sub${isNext ? ' row__sub--accent' : ''}`,
-          text: label ? `Lesson ${lessonIndex + 1} · ${label}` : `Lesson ${lessonIndex + 1}`,
+          text: label ? `Bài ${lessonIndex + 1} · ${label}` : `Bài ${lessonIndex + 1}`,
         }),
       ],
     });
@@ -396,11 +396,11 @@ function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
           el('span', {
             className: 'outline__heading',
             children: [
-              el('span', { className: 'module__eyebrow', text: `Topic ${index + 1}` }),
+              el('span', { className: 'module__eyebrow', text: `Chủ đề ${index + 1}` }),
               el('span', { className: 'outline__title', text: module.title }),
               el('span', {
                 className: 'outline__meta',
-                text: enrolled && count ? `${done} of ${count} lessons complete` : `${count} lesson${count === 1 ? '' : 's'}`,
+                text: enrolled && count ? `${done}/${count} bài học đã xong` : `${count} bài học`,
               }),
             ],
           }),
@@ -409,7 +409,7 @@ function outlineModule(module, index, enrolled, progress, upNext, moduleCount) {
       }),
       items.length
         ? el('ol', { className: 'list outline__lessons', attrs: { role: 'list' }, children: items })
-        : el('p', { className: 'text-subtle text-sm outline__empty', text: 'Lessons coming soon.' }),
+        : el('p', { className: 'text-subtle text-sm outline__empty', text: 'Bài học sắp ra mắt.' }),
     ],
   });
 }

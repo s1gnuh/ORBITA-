@@ -127,8 +127,8 @@ export async function renderPath(host, userId) {
     host.append(el('div', {
       className: 'card stack section',
       children: [
-        el('p', { className: 'card__title', text: `No ${path.level.code} chapters yet` }),
-        el('p', { className: 'text-muted', text: 'Chapters for this level appear here as soon as they are published. Browse other courses below in the meantime.' }),
+        el('p', { className: 'card__title', text: `Chưa có chương ${path.level.code}` }),
+        el('p', { className: 'text-muted', text: 'Các chương của cấp độ này sẽ hiện ở đây ngay khi được xuất bản. Trong lúc chờ, hãy xem các chương khác bên dưới.' }),
       ],
     }));
     return;
@@ -149,7 +149,7 @@ function pathHead(path, onChangeLevel) {
   const done = topics.filter((t) => t.completed).length;
   const pct = topics.length ? Math.round((done / topics.length) * 100) : 0;
   const step = nextStep(currentTopic(path));
-  const change = el('button', { className: 'btn btn--quiet btn--sm', text: 'Change level', attrs: { type: 'button' } });
+  const change = el('button', { className: 'btn btn--quiet btn--sm', text: 'Đổi cấp độ', attrs: { type: 'button' } });
   change.addEventListener('click', onChangeLevel);
 
   return el('section', {
@@ -163,24 +163,24 @@ function pathHead(path, onChangeLevel) {
           el('div', {
             className: 'path-head__text',
             children: [
-              el('p', { className: 'page-intro__eyebrow', text: 'Your path' }),
+              el('p', { className: 'page-intro__eyebrow', text: 'Lộ trình của bạn' }),
               el('h1', { className: 'path-head__title', text: path.level.name, attrs: { id: 'path-title' } }),
             ],
           }),
           change,
         ],
       }),
-      progressBar(pct, `${path.level.code} progress`),
-      el('p', { className: 'progress-meta', children: [el('span', { text: `${done} of ${topics.length} topics complete` }), el('span', { text: `${pct}%` })] }),
+      progressBar(pct, `Tiến độ ${path.level.code}`),
+      el('p', { className: 'progress-meta', children: [el('span', { text: `${done}/${topics.length} chủ đề đã xong` }), el('span', { text: `${pct}%` })] }),
       skillBars(path.skills, { compact: true }),
       step
         ? el('a', {
             className: 'btn btn--primary btn--block',
-            text: `Continue: ${step.label}`,
+            text: `Tiếp tục: ${step.label}`,
             attrs: { href: step.href },
           })
         : topics.length && done === topics.length
-          ? el('p', { className: 'alert alert--success', text: `Every ${path.level.code} topic is complete. Choose the next level when you are ready.` })
+          ? el('p', { className: 'alert alert--success', text: `Bạn đã hoàn thành mọi chủ đề ${path.level.code}. Hãy chọn cấp độ tiếp theo khi bạn sẵn sàng.` })
           : null,
     ],
   });
@@ -193,7 +193,7 @@ export function skillBars(skills, { compact = false } = {}) {
   if (!rows.length) return null;
   return el('ul', {
     className: `skill-bars plain-list${compact ? ' skill-bars--compact' : ''}`,
-    attrs: { role: 'list', 'aria-label': 'Progress by skill' },
+    attrs: { role: 'list', 'aria-label': 'Tiến độ theo kỹ năng' },
     children: rows.map((row) => {
       const fill = el('span', { className: 'skill-bars__fill' });
       fill.style.setProperty('--share', String(row.total ? row.done / row.total : 0));
@@ -205,7 +205,7 @@ export function skillBars(skills, { compact = false } = {}) {
           el('span', { className: 'skill-bars__count', text: `${row.done}/${row.total}` }),
           el('span', {
             className: 'skill-bars__track',
-            attrs: { role: 'progressbar', 'aria-label': `${row.label}: ${row.done} of ${row.total} lessons`, 'aria-valuemin': 0, 'aria-valuemax': row.total, 'aria-valuenow': row.done },
+            attrs: { role: 'progressbar', 'aria-label': `${row.label}: ${row.done}/${row.total} bài học`, 'aria-valuemin': 0, 'aria-valuemax': row.total, 'aria-valuenow': row.done },
             children: [fill],
           }),
         ],
@@ -232,17 +232,17 @@ function chapterBlock(chapter, index, current) {
           el('div', {
             className: 'path-chapter__text',
             children: [
-              el('p', { className: 'path-chapter__eyebrow', text: `Chapter ${index + 1}` }),
+              el('p', { className: 'path-chapter__eyebrow', text: `Chương ${index + 1}` }),
               el('h2', { className: 'path-chapter__title', text: chapter.title, attrs: { id: `chapter-${chapter.id}` } }),
               el('p', {
                 className: 'path-chapter__meta',
-                text: state === 'locked' ? 'Locked · finish the chapter before it' : `${done} of ${topics.length} topics complete`,
+                text: state === 'locked' ? 'Đã khóa · hoàn thành chương trước đó' : `${done}/${topics.length} chủ đề đã xong`,
               }),
             ],
           }),
           el('a', {
             className: 'path-chapter__link',
-            attrs: { href: `${ROUTES.course}?id=${chapter.id}`, 'aria-label': `Open ${chapter.title}` },
+            attrs: { href: `${ROUTES.course}?id=${chapter.id}`, 'aria-label': `Mở ${chapter.title}` },
             children: [icon(state === 'locked' ? 'lock' : state === 'done' ? 'check' : 'chevron')],
           }),
         ],
@@ -253,7 +253,7 @@ function chapterBlock(chapter, index, current) {
             attrs: { role: 'list' },
             children: chapter.topics.map((topic, i) => topicNode(topic, i, chapter, index, topic === current)),
           })
-        : el('p', { className: 'text-subtle text-sm path-chapter__empty', text: 'Topics coming soon.' }),
+        : el('p', { className: 'text-subtle text-sm path-chapter__empty', text: 'Các chủ đề sắp ra mắt.' }),
     ],
   });
 }
@@ -266,16 +266,16 @@ function topicState(topic, isCurrent) {
 }
 
 const STATE_ICON = { done: 'check', current: 'star', open: 'play', locked: 'lock', empty: 'clock' };
-const STATE_WORD = { done: 'Complete', current: 'Up next', open: 'Open', locked: 'Locked', empty: 'Coming soon' };
+const STATE_WORD = { done: 'Đã xong', current: 'Tiếp theo', open: 'Đã mở', locked: 'Đã khóa', empty: 'Sắp ra mắt' };
 
 function topicNode(topic, index, chapter, chapterIndex, isCurrent) {
   const state = topicState(topic, isCurrent);
-  const progress = topic.lessons_total ? `${topic.lessons_done} of ${topic.lessons_total} lessons` : '';
+  const progress = topic.lessons_total ? `${topic.lessons_done}/${topic.lessons_total} bài học` : '';
   const button = el('button', {
     className: 'path-node__stop',
     attrs: {
       type: 'button',
-      'aria-label': `Topic ${index + 1}: ${topic.title}. ${STATE_WORD[state]}${progress ? `, ${progress}` : ''}`,
+      'aria-label': `Chủ đề ${index + 1}: ${topic.title}. ${STATE_WORD[state]}${progress ? `, ${progress}` : ''}`,
       ...(isCurrent ? { 'aria-current': 'step' } : {}),
     },
     children: [icon(STATE_ICON[state])],
@@ -289,7 +289,7 @@ function topicNode(topic, index, chapter, chapterIndex, isCurrent) {
     className: `path-node path-node--${state}`,
     children: [
       button,
-      state === 'current' ? el('span', { className: 'path-node__flag', text: 'Start', attrs: { 'aria-hidden': 'true' } }) : null,
+      state === 'current' ? el('span', { className: 'path-node__flag', text: 'Bắt đầu', attrs: { 'aria-hidden': 'true' } }) : null,
       el('span', {
         className: 'path-node__label',
         attrs: { 'aria-hidden': 'true' },
@@ -342,7 +342,7 @@ function sheet(labelledBy, children) {
 function topicSheet(topic, index, chapter, chapterIndex, state) {
   const id = `topic-sheet-${topic.id}`;
   const open = topic.unlocked;
-  const closeButton = el('button', { className: 'btn btn--secondary btn--block', text: 'Close', attrs: { type: 'button' } });
+  const closeButton = el('button', { className: 'btn btn--secondary btn--block', text: 'Đóng', attrs: { type: 'button' } });
 
   const lessons = topic.lessons.map((lesson) => {
     const info = skillInfo(lesson.skill);
@@ -352,7 +352,7 @@ function topicSheet(topic, index, chapter, chapterIndex, state) {
         className: 'row__body',
         children: [
           el('span', { className: 'row__title', text: lesson.title }),
-          el('span', { className: 'row__sub', text: [info?.long, lesson.done ? 'Completed' : null].filter(Boolean).join(' · ') || 'Lesson' }),
+          el('span', { className: 'row__sub', text: [info?.long, lesson.done ? 'Đã hoàn thành' : null].filter(Boolean).join(' · ') || 'Bài học' }),
         ],
       }),
     ];
@@ -369,19 +369,19 @@ function topicSheet(topic, index, chapter, chapterIndex, state) {
   const step = open ? nextStep(topic) : null;
 
   const { close } = sheet(id, [
-    el('p', { className: 'path-sheet__eyebrow', text: `Chapter ${chapterIndex + 1} · Topic ${index + 1}` }),
+    el('p', { className: 'path-sheet__eyebrow', text: `Chương ${chapterIndex + 1} · Chủ đề ${index + 1}` }),
     el('h2', { className: 'sheet__title', text: topic.title, attrs: { id } }),
     topic.subject ? el('p', { className: 'path-sheet__subject', text: topic.subject }) : null,
     topic.description ? el('p', { className: 'sheet__body', text: topic.description }) : null,
     !open
       ? el('p', {
           className: 'alert alert--info',
-          text: 'Locked. Complete the topic before it to open this one: pass its final assessment, or finish all its lessons if it has none.',
+          text: 'Đã khóa. Hãy hoàn thành chủ đề trước đó để mở chủ đề này: vượt qua bài đánh giá cuối, hoặc học hết các bài nếu chủ đề đó không có bài đánh giá.',
         })
       : null,
     topic.lessons.length
       ? el('ol', { className: 'list path-sheet__lessons', attrs: { role: 'list' }, children: lessons })
-      : el('p', { className: 'text-muted text-sm', text: 'Lessons for this topic are on their way.' }),
+      : el('p', { className: 'text-muted text-sm', text: 'Các bài học của chủ đề này sắp được thêm vào.' }),
     assessment
       ? el('div', {
           className: `path-sheet__assessment${assessment.passed ? ' is-passed' : ''}`,
@@ -394,17 +394,17 @@ function topicSheet(topic, index, chapter, chapterIndex, state) {
                 el('span', {
                   className: 'row__sub',
                   text: assessment.passed
-                    ? `Final assessment · passed${assessment.best_pct !== null ? ` · best ${assessment.best_pct}%` : ''}`
+                    ? `Đánh giá cuối · đã đạt${assessment.best_pct !== null ? ` · cao nhất ${assessment.best_pct}%` : ''}`
                     : assessment.best_pct !== null
-                      ? `Final assessment · best so far ${assessment.best_pct}%`
-                      : 'Final assessment · pass it to open the next topic',
+                      ? `Đánh giá cuối · cao nhất cho đến nay ${assessment.best_pct}%`
+                      : 'Đánh giá cuối · vượt qua để mở chủ đề tiếp theo',
                 }),
               ],
             }),
             open
               ? el('a', {
                   className: `btn btn--sm ${assessment.passed ? 'btn--secondary' : 'btn--primary'}`,
-                  text: assessment.passed ? 'Review' : 'Take it',
+                  text: assessment.passed ? 'Xem lại' : 'Làm bài',
                   attrs: { href: `${ROUTES.exercise}?id=${assessment.exercise_id}` },
                 })
               : null,
@@ -415,7 +415,7 @@ function topicSheet(topic, index, chapter, chapterIndex, state) {
       className: 'sheet__actions',
       children: [
         closeButton,
-        step ? el('a', { className: 'btn btn--primary btn--block', text: `${state === 'done' ? 'Review' : 'Continue'}: ${step.label}`, attrs: { href: step.href } }) : null,
+        step ? el('a', { className: 'btn btn--primary btn--block', text: `${state === 'done' ? 'Xem lại' : 'Tiếp tục'}: ${step.label}`, attrs: { href: step.href } }) : null,
       ],
     }),
   ]);
@@ -428,9 +428,9 @@ function levelPicker(levels, currentId, onPick) {
     className: 'card stack section level-picker',
     attrs: { 'aria-labelledby': 'level-picker-title' },
     children: [
-      el('p', { className: 'page-intro__eyebrow', text: 'Your path' }),
-      el('h1', { className: 'path-head__title', text: 'Which level are you starting from?', attrs: { id: 'level-picker-title' } }),
-      el('p', { className: 'text-muted', text: 'Your path follows the CEFR levels. Pick the one that feels right; you can change it any time.' }),
+      el('p', { className: 'page-intro__eyebrow', text: 'Lộ trình của bạn' }),
+      el('h1', { className: 'path-head__title', text: 'Bạn bắt đầu từ cấp độ nào?', attrs: { id: 'level-picker-title' } }),
+      el('p', { className: 'text-muted', text: 'Lộ trình của bạn theo các cấp độ CEFR. Hãy chọn cấp độ thấy phù hợp, bạn có thể đổi bất cứ lúc nào.' }),
       levelList(levels, currentId, onPick),
     ],
   });
@@ -453,7 +453,7 @@ function levelList(levels, currentId, onPick) {
               level.description ? el('span', { className: 'row__sub', text: level.description }) : null,
             ],
           }),
-          level.id === currentId ? el('span', { className: 'badge badge--success', text: 'Current' }) : el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
+          level.id === currentId ? el('span', { className: 'badge badge--success', text: 'Hiện tại' }) : el('span', { className: 'row__chevron', text: '›', attrs: { 'aria-hidden': 'true' } }),
         ],
       });
       button.addEventListener('click', () => onPick(level.id));
@@ -465,10 +465,10 @@ function levelList(levels, currentId, onPick) {
 function levelSheet(levels, currentId) {
   return new Promise((resolve) => {
     let picked = null;
-    const cancel = el('button', { className: 'btn btn--secondary btn--block', text: 'Cancel', attrs: { type: 'button' } });
+    const cancel = el('button', { className: 'btn btn--secondary btn--block', text: 'Hủy', attrs: { type: 'button' } });
     const { dialog, close } = sheet('level-sheet-title', [
-      el('h2', { className: 'sheet__title', text: 'Change your level', attrs: { id: 'level-sheet-title' } }),
-      el('p', { className: 'sheet__body', text: 'Your progress in every level is kept. Switching only changes which path you see.' }),
+      el('h2', { className: 'sheet__title', text: 'Đổi cấp độ của bạn', attrs: { id: 'level-sheet-title' } }),
+      el('p', { className: 'sheet__body', text: 'Tiến độ ở mọi cấp độ đều được giữ lại. Việc đổi chỉ thay đổi lộ trình bạn đang xem.' }),
       levelList(levels, currentId, (levelId) => { picked = levelId; close(); }),
       el('div', { className: 'sheet__actions', children: [cancel] }),
     ]);

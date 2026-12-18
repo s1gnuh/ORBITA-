@@ -44,14 +44,14 @@ export const CEFR_LEVELS = ['Pre-A1', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 /* A lesson's place in a topic's sequence (lessons.skill, migration 004), in
  * the suggested order. Admins choose and reorder freely. */
 export const SKILLS = [
-  { key: 'vocabulary', label: 'Vocabulary', long: 'Vocabulary introduction', icon: 'cards' },
-  { key: 'practice', label: 'Practice', long: 'Vocabulary practice', icon: 'star' },
-  { key: 'grammar', label: 'Grammar', long: 'Grammar in context', icon: 'grammar' },
-  { key: 'listening', label: 'Listening', long: 'Listening', icon: 'headphones' },
-  { key: 'reading', label: 'Reading', long: 'Reading', icon: 'learning' },
-  { key: 'speaking', label: 'Speaking', long: 'Speaking', icon: 'mic' },
-  { key: 'writing', label: 'Writing', long: 'Writing', icon: 'pencil' },
-  { key: 'review', label: 'Review', long: 'Review and assessment', icon: 'target' },
+  { key: 'vocabulary', label: 'Từ vựng', long: 'Giới thiệu từ vựng', icon: 'cards' },
+  { key: 'practice', label: 'Luyện từ', long: 'Luyện tập từ vựng', icon: 'star' },
+  { key: 'grammar', label: 'Ngữ pháp', long: 'Ngữ pháp trong ngữ cảnh', icon: 'grammar' },
+  { key: 'listening', label: 'Nghe', long: 'Luyện nghe', icon: 'headphones' },
+  { key: 'reading', label: 'Đọc', long: 'Luyện đọc', icon: 'learning' },
+  { key: 'speaking', label: 'Nói', long: 'Luyện nói', icon: 'mic' },
+  { key: 'writing', label: 'Viết', long: 'Luyện viết', icon: 'pencil' },
+  { key: 'review', label: 'Ôn tập', long: 'Ôn tập và đánh giá', icon: 'target' },
 ];
 
 export const skillInfo = (key) => SKILLS.find((skill) => skill.key === key) ?? null;

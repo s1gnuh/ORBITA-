@@ -22,14 +22,14 @@ import {
 } from './admin-kit.js';
 
 export const QUESTION_TYPES = {
-  multiple_choice: 'Multiple choice',
-  true_false: 'True / False',
-  fill_blank: 'Fill in the blank',
-  matching: 'Matching',
-  short_answer: 'Short answer',
+  multiple_choice: 'Trắc nghiệm',
+  true_false: 'Đúng / Sai',
+  fill_blank: 'Điền vào chỗ trống',
+  matching: 'Nối cặp',
+  short_answer: 'Trả lời ngắn',
 };
 
-const KIND_LABEL = { exercise: 'Exercise', test: 'Test' };
+const KIND_LABEL = { exercise: 'Bài tập', test: 'Bài kiểm tra' };
 
 /* --- Inside the lesson editor ------------------------------------------- */
 
@@ -52,7 +52,7 @@ export function exercisesSection(lesson, exercises) {
     list.append(
       el('p', {
         className: 'text-muted text-sm',
-        text: 'No exercises or tests yet. Comprehension questions for reading and listening go here too.',
+        text: 'Chưa có bài tập hay bài kiểm tra. Câu hỏi đọc hiểu và nghe hiểu cũng đặt ở đây.',
       }),
     );
   }
@@ -70,18 +70,18 @@ export function exercisesSection(lesson, exercises) {
               el('p', { className: 'row__title', text: exercise.title }),
               el('p', {
                 className: 'row__sub',
-                text: `${KIND_LABEL[exercise.kind]} · ${count} question${count === 1 ? '' : 's'}`,
+                text: `${KIND_LABEL[exercise.kind]} · ${count} câu hỏi`,
               }),
             ],
           }),
-          exercise.is_published ? null : el('span', { className: 'badge badge--warning', text: 'Draft' }),
-          ...orderButtons('exercises', exercises, index, message, 'exercise'),
+          exercise.is_published ? null : el('span', { className: 'badge badge--warning', text: 'Bản nháp' }),
+          ...orderButtons('exercises', exercises, index, message, 'bài tập'),
         ],
       }),
     );
   });
 
-  const add = inlineCreate('New exercise or test title', 'Add exercise', async (title) => {
+  const add = inlineCreate('Tiêu đề bài tập hoặc bài kiểm tra mới', 'Thêm bài tập', async (title) => {
     const { data, error } = await supabase
       .from('exercises')
       .insert({ lesson_id: lesson.id, title, sort_order: exercises.length, is_published: false })
@@ -93,7 +93,7 @@ export function exercisesSection(lesson, exercises) {
 
   return el('section', {
     className: 'card stack section',
-    children: [sectionHead('Exercises and tests'), message, list, add],
+    children: [sectionHead('Bài tập và bài kiểm tra'), message, list, add],
   });
 }
 
@@ -133,13 +133,13 @@ export async function viewExercise(ctx, id) {
 
   paint(
     ctx,
-    backLink(`#lesson/${exercise.lesson_id}`, exercise.lessons?.title ?? 'Lesson'),
+    backLink(`#lesson/${exercise.lesson_id}`, exercise.lessons?.title ?? 'Bài học'),
     exerciseForm(exercise, questions),
     questionsSection(exercise, questions),
     resultsSection(attemptsResult.data),
     dangerZone(
-      `Delete ${KIND_LABEL[exercise.kind].toLowerCase()}`,
-      'This deletes every question and every student attempt and score recorded for it. It cannot be undone.',
+      `Xóa ${KIND_LABEL[exercise.kind].toLowerCase()}`,
+      'Thao tác này xóa mọi câu hỏi cùng mọi lượt làm bài và điểm của học viên. Không thể hoàn tác.',
       async () => {
         const { error } = await supabase.from('exercises').delete().eq('id', exercise.id);
         if (error) throw error;
@@ -155,30 +155,30 @@ function exerciseForm(exercise, questions) {
   const description = textArea('description', exercise.description, 2);
   const kind = selectInput(
     'kind',
-    [{ value: 'exercise', label: 'Exercise — practice' }, { value: 'test', label: 'Test — assessed' }],
+    [{ value: 'exercise', label: 'Bài tập — luyện tập' }, { value: 'test', label: 'Bài kiểm tra — có chấm điểm' }],
     exercise.kind,
   );
   const duration = textInput('duration', exercise.duration_minutes, { type: 'number', min: 1, step: 1, inputmode: 'numeric' });
   const passing = textInput('passing', exercise.passing_score, { type: 'number', min: 0, max: 100, step: 1, inputmode: 'numeric' });
   const attempts = textInput('attempts', exercise.max_attempts, { type: 'number', min: 1, step: 1, inputmode: 'numeric' });
-  const published = checkbox('Published — available to enrolled students', exercise.is_published);
-  const save = button('Save', 'primary', { type: 'submit' });
+  const published = checkbox('Đã xuất bản — học viên đã đăng ký làm được', exercise.is_published);
+  const save = button('Lưu', 'primary', { type: 'submit' });
 
   const form = el('form', {
     className: 'card stack section',
     attrs: { novalidate: true },
     children: [
-      el('h2', { className: 'section__title', text: 'Settings' }),
+      el('h2', { className: 'section__title', text: 'Cài đặt' }),
       message,
-      field('Title', title),
-      field('Instructions', description),
-      field('Type', kind),
+      field('Tiêu đề', title),
+      field('Hướng dẫn', description),
+      field('Loại', kind),
       el('div', {
         className: 'field-grid',
         children: [
-          field('Time limit (minutes)', duration, 'Empty for untimed.'),
-          field('Pass mark (%)', passing),
-          field('Attempts allowed', attempts, 'Empty for unlimited.'),
+          field('Thời gian (phút)', duration, 'Để trống nếu không giới hạn.'),
+          field('Điểm đạt (%)', passing),
+          field('Số lượt làm tối đa', attempts, 'Để trống nếu không giới hạn.'),
         ],
       }),
       published.node,
@@ -186,21 +186,21 @@ function exerciseForm(exercise, questions) {
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
     const whole = (input, { min, max, optional }) => {
       const raw = input.value.trim();
       if (!raw) {
         if (optional) return null;
-        throw invalid('Fill in every required number.');
+        throw invalid('Hãy điền đủ các số bắt buộc.');
       }
       const value = Number(raw);
       if (!Number.isInteger(value) || value < min || (max !== undefined && value > max)) {
-        throw invalid(`Use a whole number${max !== undefined ? ` from ${min} to ${max}` : ` of at least ${min}`}.`);
+        throw invalid(`Hãy dùng số nguyên${max !== undefined ? ` từ ${min} đến ${max}` : ` tối thiểu ${min}`}.`);
       }
       return value;
     };
 
-    if (!title.value.trim()) throw invalid('Give it a title.');
+    if (!title.value.trim()) throw invalid('Hãy đặt tiêu đề.');
     const payload = {
       title: title.value.trim(),
       description: description.value.trim() || null,
@@ -212,16 +212,16 @@ function exerciseForm(exercise, questions) {
     };
 
     if (payload.is_published) {
-      if (!questions.length) throw invalid('Add at least one question before publishing.');
+      if (!questions.length) throw invalid('Hãy thêm ít nhất một câu hỏi trước khi xuất bản.');
       if (questions.some(questionProblem)) {
-        throw invalid('Fix the questions marked Incomplete before publishing.');
+        throw invalid('Hãy sửa các câu hỏi được đánh dấu “Chưa hoàn chỉnh” trước khi xuất bản.');
       }
     }
 
     const { error } = await supabase.from('exercises').update(payload).eq('id', exercise.id);
     if (error) throw error;
     setTitle(payload.title);
-    return 'Saved.';
+    return 'Đã lưu.';
   });
   return form;
 }
@@ -232,23 +232,23 @@ function exerciseForm(exercise, questions) {
 function questionProblem(question) {
   const options = question.options ?? [];
   const answers = (question.correct_answer ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
-  if (!question.prompt?.trim()) return 'No question text.';
+  if (!question.prompt?.trim()) return 'Chưa có nội dung câu hỏi.';
   switch (question.type) {
     case 'multiple_choice':
-      if (options.length < 2) return 'Needs at least two options.';
-      if (options.filter((o) => o.is_correct).length !== 1) return 'Mark exactly one correct option.';
+      if (options.length < 2) return 'Cần ít nhất hai lựa chọn.';
+      if (options.filter((o) => o.is_correct).length !== 1) return 'Hãy đánh dấu đúng một lựa chọn đúng.';
       return null;
     case 'true_false':
-      return ['true', 'false'].includes(question.correct_answer) ? null : 'Choose the correct answer.';
+      return ['true', 'false'].includes(question.correct_answer) ? null : 'Hãy chọn đáp án đúng.';
     case 'fill_blank':
     case 'short_answer':
-      return answers.length ? null : 'Add at least one accepted answer.';
+      return answers.length ? null : 'Hãy thêm ít nhất một đáp án được chấp nhận.';
     case 'matching':
-      if (options.length < 2) return 'Needs at least two pairs.';
-      if (options.some((o) => !o.match_target)) return 'Every pair needs both sides.';
+      if (options.length < 2) return 'Cần ít nhất hai cặp.';
+      if (options.some((o) => !o.match_target)) return 'Mỗi cặp cần đủ hai vế.';
       return null;
     default:
-      return 'Unknown question type.';
+      return 'Loại câu hỏi không xác định.';
   }
 }
 
@@ -257,7 +257,7 @@ function questionsSection(exercise, questions) {
   const list = el('div', { className: 'stack' });
 
   if (!questions.length) {
-    list.append(el('p', { className: 'text-muted text-sm', text: 'No questions yet.' }));
+    list.append(el('p', { className: 'text-muted text-sm', text: 'Chưa có câu hỏi nào.' }));
   }
   questions.forEach((question, index) => list.append(questionCard(question, index, questions, message)));
 
@@ -266,17 +266,17 @@ function questionsSection(exercise, questions) {
     Object.entries(QUESTION_TYPES).map(([value, label]) => ({ value, label })),
     'multiple_choice',
   );
-  type.setAttribute('aria-label', 'Question type');
-  const add = button('Add question', 'secondary');
+  type.setAttribute('aria-label', 'Loại câu hỏi');
+  const add = button('Thêm câu hỏi', 'secondary');
   const addMessage = formMessage();
 
-  onAction(add, addMessage, 'Adding…', async () => {
+  onAction(add, addMessage, 'Đang thêm…', async () => {
     const { data, error } = await supabase
       .from('questions')
       .insert({
         exercise_id: exercise.id,
         type: type.value,
-        prompt: 'New question',
+        prompt: 'Câu hỏi mới',
         points: 1,
         correct_answer: type.value === 'true_false' ? 'true' : null,
         sort_order: questions.length,
@@ -293,27 +293,27 @@ function questionsSection(exercise, questions) {
   return el('section', {
     className: 'section stack',
     children: [
-      sectionHead(`Questions · ${total} point${total === 1 ? '' : 's'}`),
+      sectionHead(`Câu hỏi · ${total} điểm`),
       message,
       list,
       addMessage,
       el('div', { className: 'inline-form', children: [type, add] }),
       el('p', {
         className: 'field__hint',
-        text: 'The type is fixed once a question exists. To change it, delete the question and add a new one.',
+        text: 'Loại câu hỏi không đổi được sau khi tạo. Muốn đổi, hãy xóa câu hỏi và thêm câu mới.',
       }),
     ],
   });
 }
 
 function questionCard(question, index, questions, message) {
-  const edit = smallButton('Edit');
+  const edit = smallButton('Sửa');
   const remove = deleteButton();
   const editor = questionEditor(question);
   collapsible(`question:${question.id}`, editor, edit);
 
   onAction(remove, message, '…', async () => {
-    if (!(await confirmDelete(`Delete question ${index + 1}?`, 'Answers students gave to it are deleted too.'))) return;
+    if (!(await confirmDelete(`Xóa câu hỏi ${index + 1}?`, 'Các câu trả lời của học viên cho câu này cũng bị xóa.'))) return;
     const { error } = await supabase.from('questions').delete().eq('id', question.id);
     if (error) throw error;
     await refresh();
@@ -333,16 +333,16 @@ function questionCard(question, index, questions, message) {
             children: [
               el('p', {
                 className: 'module__eyebrow',
-                text: `Question ${index + 1} · ${QUESTION_TYPES[question.type]} · ${points} pt${points === 1 ? '' : 's'}`,
+                text: `Câu ${index + 1} · ${QUESTION_TYPES[question.type]} · ${points} điểm`,
               }),
               el('p', { className: 'entry__prompt', text: question.prompt }),
             ],
           }),
-          ...orderButtons('questions', questions, index, message, 'question'),
+          ...orderButtons('questions', questions, index, message, 'câu hỏi'),
         ],
       }),
       problem
-        ? el('p', { className: 'badge badge--warning badge--block', text: `Incomplete — ${problem}` })
+        ? el('p', { className: 'badge badge--warning badge--block', text: `Chưa hoàn chỉnh — ${problem}` })
         : null,
       actions(edit, remove),
       editor,
@@ -355,12 +355,12 @@ function questionEditor(question) {
   const prompt = textArea('prompt', question.prompt, 3);
   const points = textInput('points', question.points, { type: 'number', min: 0.5, step: 0.5, inputmode: 'decimal' });
   const explanation = textArea('explanation', question.explanation, 2);
-  const save = smallButton('Save question', 'primary', { type: 'submit' });
+  const save = smallButton('Lưu câu hỏi', 'primary', { type: 'submit' });
   const answer = answerEditor(question);
 
   const promptHint = {
-    fill_blank: 'Mark the gap with ___ (three underscores).',
-    matching: 'For example: “Match each word with its meaning.”',
+    fill_blank: 'Đánh dấu chỗ trống bằng ___ (ba dấu gạch dưới).',
+    matching: 'Ví dụ: “Match each word with its meaning.”',
   }[question.type];
 
   const form = el('form', {
@@ -368,18 +368,18 @@ function questionEditor(question) {
     attrs: { novalidate: true },
     children: [
       message,
-      field('Question', prompt, promptHint),
+      field('Câu hỏi', prompt, promptHint),
       answer.node,
-      field('Points', points),
-      field('Explanation', explanation, 'Optional. Shown to students when they review their answers.'),
+      field('Điểm', points),
+      field('Giải thích', explanation, 'Tùy chọn. Hiển thị cho học viên khi họ xem lại bài làm.'),
       actions(save),
     ],
   });
 
-  onSubmit(form, save, message, 'Saving…', async () => {
-    if (!prompt.value.trim()) throw invalid('Write the question first.');
+  onSubmit(form, save, message, 'Đang lưu…', async () => {
+    if (!prompt.value.trim()) throw invalid('Hãy viết câu hỏi trước.');
     const value = Number(points.value);
-    if (!(value > 0)) throw invalid('Points must be more than zero.');
+    if (!(value > 0)) throw invalid('Điểm phải lớn hơn 0.');
 
     const { correctAnswer, options } = answer.read();
     const { error } = await supabase
@@ -395,7 +395,7 @@ function questionEditor(question) {
 
     if (options) await syncOptions(question.id, question.options, options);
     await refresh();
-    return 'Saved.';
+    return 'Đã lưu.';
   });
   return form;
 }
@@ -411,11 +411,11 @@ function answerEditor(question) {
     case 'true_false': {
       const select = selectInput(
         'correct',
-        [{ value: 'true', label: 'True' }, { value: 'false', label: 'False' }],
+        [{ value: 'true', label: 'Đúng' }, { value: 'false', label: 'Sai' }],
         question.correct_answer ?? 'true',
       );
       return {
-        node: field('Correct answer', select),
+        node: field('Đáp án đúng', select),
         read: () => ({ correctAnswer: select.value, options: null }),
       };
     }
@@ -423,13 +423,13 @@ function answerEditor(question) {
       const accepted = textArea('accepted', question.correct_answer, 3);
       return {
         node: field(
-          'Accepted answers',
+          'Các đáp án được chấp nhận',
           accepted,
-          'One per line. Matching ignores capitals, extra spaces and final punctuation.',
+          'Mỗi dòng một đáp án. Khi chấm, hệ thống bỏ qua chữ hoa, khoảng trắng thừa và dấu câu cuối.',
         ),
         read: () => {
           const lines = accepted.value.split('\n').map((s) => s.trim()).filter(Boolean);
-          if (!lines.length) throw invalid('Add at least one accepted answer.');
+          if (!lines.length) throw invalid('Hãy thêm ít nhất một đáp án được chấp nhận.');
           return { correctAnswer: lines.join('\n'), options: null };
         },
       };
@@ -442,10 +442,10 @@ function choiceEditor(question) {
   const rows = el('div', { className: 'stack stack--tight' });
 
   const addRow = (option = {}) => {
-    const radio = el('input', { attrs: { type: 'radio', name: group, 'aria-label': 'Correct option' } });
+    const radio = el('input', { attrs: { type: 'radio', name: group, 'aria-label': 'Lựa chọn đúng' } });
     radio.checked = Boolean(option.is_correct);
-    const label = textInput('option', option.label, { maxlength: 300, placeholder: 'Option text' });
-    const remove = iconButton('×', 'Remove option');
+    const label = textInput('option', option.label, { maxlength: 300, placeholder: 'Nội dung lựa chọn' });
+    const remove = iconButton('×', 'Xóa lựa chọn');
     const row = el('div', {
       className: 'option-row',
       attrs: { 'data-option-id': option.id ?? '' },
@@ -461,14 +461,14 @@ function choiceEditor(question) {
     addRow();
   }
 
-  const more = smallButton('Add option', 'quiet');
+  const more = smallButton('Thêm lựa chọn', 'quiet');
   more.addEventListener('click', () => addRow());
 
   return {
     node: el('div', {
       className: 'field',
       children: [
-        el('p', { className: 'field__label', text: 'Options — select the correct one' }),
+        el('p', { className: 'field__label', text: 'Các lựa chọn — chọn đáp án đúng' }),
         rows,
         actions(more),
       ],
@@ -482,9 +482,9 @@ function choiceEditor(question) {
           is_correct: row.querySelector('input[type="radio"]').checked,
         }))
         .filter((option) => option.label);
-      if (options.length < 2) throw invalid('Give at least two options.');
+      if (options.length < 2) throw invalid('Hãy nhập ít nhất hai lựa chọn.');
       if (options.filter((option) => option.is_correct).length !== 1) {
-        throw invalid('Select the one correct option.');
+        throw invalid('Hãy chọn một lựa chọn đúng.');
       }
       return { correctAnswer: null, options };
     },
@@ -495,9 +495,9 @@ function matchingEditor(question) {
   const rows = el('div', { className: 'stack stack--tight' });
 
   const addRow = (option = {}) => {
-    const left = textInput('left', option.label, { maxlength: 200, placeholder: 'Item', 'aria-label': 'Item' });
-    const right = textInput('right', option.match_target, { maxlength: 200, placeholder: 'Matches', 'aria-label': 'Match' });
-    const remove = iconButton('×', 'Remove pair');
+    const left = textInput('left', option.label, { maxlength: 200, placeholder: 'Vế trái', 'aria-label': 'Vế trái' });
+    const right = textInput('right', option.match_target, { maxlength: 200, placeholder: 'Vế phải', 'aria-label': 'Vế phải' });
+    const remove = iconButton('×', 'Xóa cặp');
     const row = el('div', {
       className: 'pair-row',
       attrs: { 'data-option-id': option.id ?? '' },
@@ -513,15 +513,15 @@ function matchingEditor(question) {
     addRow();
   }
 
-  const more = smallButton('Add pair', 'quiet');
+  const more = smallButton('Thêm cặp', 'quiet');
   more.addEventListener('click', () => addRow());
 
   return {
     node: el('div', {
       className: 'field',
       children: [
-        el('p', { className: 'field__label', text: 'Pairs' }),
-        el('p', { className: 'field__hint', text: 'Students see the right-hand side shuffled.' }),
+        el('p', { className: 'field__label', text: 'Các cặp' }),
+        el('p', { className: 'field__hint', text: 'Học viên sẽ thấy vế phải được xáo trộn.' }),
         rows,
         actions(more),
       ],
@@ -533,10 +533,10 @@ function matchingEditor(question) {
         const label = left.value.trim();
         const target = right.value.trim();
         if (!label && !target) continue;
-        if (!label || !target) throw invalid('Every pair needs both an item and its match.');
+        if (!label || !target) throw invalid('Mỗi cặp cần có cả vế trái và vế phải.');
         options.push({ id: row.dataset.optionId || null, label, match_target: target, is_correct: false });
       }
-      if (options.length < 2) throw invalid('Give at least two pairs.');
+      if (options.length < 2) throw invalid('Hãy nhập ít nhất hai cặp.');
       return { correctAnswer: null, options };
     },
   };
@@ -575,7 +575,7 @@ function resultsSection(attempts) {
   const list = el('div', { className: 'stack stack--tight' });
 
   if (!attempts.length) {
-    list.append(el('p', { className: 'text-muted text-sm', text: 'No submitted attempts yet.' }));
+    list.append(el('p', { className: 'text-muted text-sm', text: 'Chưa có lượt làm bài nào được nộp.' }));
   }
 
   for (const attempt of attempts) {
@@ -588,7 +588,7 @@ function resultsSection(attempts) {
           el('div', {
             className: 'row__body',
             children: [
-              el('p', { className: 'row__title', text: attempt.profiles?.full_name || attempt.profiles?.email || 'Student' }),
+              el('p', { className: 'row__title', text: attempt.profiles?.full_name || attempt.profiles?.email || 'Học viên' }),
               el('p', {
                 className: 'row__sub',
                 text: `${formatDate(attempt.submitted_at)} · ${Number(attempt.score)} / ${Number(attempt.max_score)}`,
@@ -606,6 +606,6 @@ function resultsSection(attempts) {
 
   return el('section', {
     className: 'section stack',
-    children: [sectionHead('Results'), list],
+    children: [sectionHead('Kết quả'), list],
   });
 }

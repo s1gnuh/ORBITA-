@@ -13,7 +13,7 @@
  * asks it to take over (js/pwa.js), so nobody is reloaded mid-exercise.
  */
 
-const VERSION = 'orbita-v8';
+const VERSION = 'orbita-v9';
 
 const PRECACHE = [
   '/',
